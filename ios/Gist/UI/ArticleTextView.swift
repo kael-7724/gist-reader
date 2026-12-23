@@ -241,7 +241,8 @@ final class ArticleUIView: UITextView, UITextViewDelegate {
     }
     private func settle() {
         guard selectedRange.length > 0 else { return }
-        if TouchSpy.isTouching { textViewDidChangeSelection(self); return }
+        let handling = (gestureRecognizers ?? []).contains { $0 !== tap && ($0.state == .began || $0.state == .changed) }
+        if TouchSpy.isTouching || handling { textViewDidChangeSelection(self); return }
         let range = whole(selectedRange)
         selectedRange = NSRange(location: range.location, length: 0)
         pick(range)

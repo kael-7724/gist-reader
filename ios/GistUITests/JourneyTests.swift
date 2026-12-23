@@ -34,11 +34,11 @@ final class JourneyTests: XCTestCase {
         let text = app.textViews["article"], card = app.otherElements["lookup"]
         text.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 130, dy: 14)).tap()
         pause(0.4); print("TRACE", text.label); wait(card, "查词卡片"); wait(app.staticTexts["translation"], "释义"); pause(0.6); shot("03-lookup")
-        let save = app.buttons["收藏"]; wait(save, "收藏按钮", 3); save.tap(); shot("04-saved")
+        let save = app.buttons["收藏"]; wait(save, "收藏按钮", 3); save.tap(); shot("04-saved"); pause(1.5); XCTAssertFalse(card.exists, "收藏后卡片应该收起")
         pause(1.5)
         // Drag across a few words.
         text.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 60, dy: 190)).press(forDuration: 0.8, thenDragTo: text.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 250, dy: 190)))
-        pause(1.6); shot("05-selection"); XCTAssertTrue(card.exists, "拖选之后没有出现卡片")
+        pause(1.6); shot("05-selection"); XCTAssertTrue(card.staticTexts.matching(NSPredicate(format: "label CONTAINS 'pause'")).firstMatch.exists, "拖选没有选到多个词")
         app.swipeUp(); pause(1); shot("06-scrolled")
         app.swipeDown(); app.swipeDown(); pause(0.6)
         app.buttons["全文对照"].firstMatch.tap(); pause(2.5); shot("07-bilingual"); app.buttons["关闭对照"].firstMatch.tap(); pause(0.5)

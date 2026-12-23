@@ -67,13 +67,6 @@ extension View {
         self.padding(padding).frame(maxWidth: .infinity, alignment: .leading).overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(Color.line, lineWidth: 1))
     }
     func page() -> some View { scrollContentBackground(.hidden).background(Color.paper.ignoresSafeArea()) }
-    @ViewBuilder func shrinkingTabBar() -> some View {
-        #if compiler(>=6.2)
-        if #available(iOS 26, *) { tabBarMinimizeBehavior(.onScrollDown) } else { self }
-        #else
-        self
-        #endif
-    }
 }
 
 /// Filled ink button, the one strong element on a screen.
@@ -85,8 +78,9 @@ struct SolidButton: ButtonStyle {
             .opacity(enabled ? 1 : 0.35).scaleEffect(configuration.isPressed ? 0.97 : 1).animation(.snappy(duration: 0.2), value: configuration.isPressed)
     }
 }
+/// The whole label takes the tap: glass and clear shapes let touches through on their own.
 struct PressStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View { configuration.label.scaleEffect(configuration.isPressed ? 0.965 : 1).animation(.snappy(duration: 0.22), value: configuration.isPressed) }
+    func makeBody(configuration: Configuration) -> some View { configuration.label.contentShape(Rectangle()).scaleEffect(configuration.isPressed ? 0.965 : 1).animation(.snappy(duration: 0.22), value: configuration.isPressed) }
 }
 struct FieldStyle: ViewModifier {
     @FocusState private var focused: Bool
@@ -183,6 +177,8 @@ final class TouchSpy: UIGestureRecognizer, UIGestureRecognizerDelegate {
         let spy = TouchSpy(target: nil, action: nil); spy.cancelsTouchesInView = false; spy.delaysTouchesEnded = false; spy.delegate = spy
         window.addGestureRecognizer(spy)
     }
+    override func canPrevent(_ other: UIGestureRecognizer) -> Bool { false }
+    override func canBePrevented(by other: UIGestureRecognizer) -> Bool { false }
     private func note(_ event: UIEvent) {
         let live = (event.allTouches ?? []).filter { $0.phase != .ended && $0.phase != .cancelled }
         Self.isTouching = !live.isEmpty; Self.lastActivity = .now

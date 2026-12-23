@@ -251,20 +251,20 @@ struct LookupCard: View {
                 }
                 .buttonStyle(PressStyle()).disabled({ if case .done = look.state { return look.saved } else { return true } }()).accessibilityLabel(look.saved ? "已收藏" : "收藏")
             }
-            HStack(spacing: 14) {
+            HStack(spacing: 4) {
                 Text(look.kind == .word ? "单词" : look.kind == .phrase ? "词组" : "句子")
                 Spacer()
                 if !look.saved {
-                    if look.kind == .phrase { Button("改存句子本") { onKind(.sentence) } }
-                    else if look.kind == .sentence, look.pick.text.split(separator: " ").count <= 8 { Button("改存词组本") { onKind(.phrase) } }
+                    if look.kind == .phrase { Button("改存句子本") { onKind(.sentence) }.padding(.horizontal, 8).frame(height: 34) }
+                    else if look.kind == .sentence, look.pick.text.split(separator: " ").count <= 8 { Button("改存词组本") { onKind(.phrase) }.padding(.horizontal, 8).frame(height: 34) }
                 }
-                Button { UIPasteboard.general.string = look.pick.text; Haptic.tap(); store.say("已复制") } label: { Image(systemName: "doc.on.doc") }.accessibilityLabel("复制")
-                Button { store.speak(look.pick.text) } label: { Image(systemName: "speaker.wave.2") }.accessibilityLabel("朗读")
+                Button { UIPasteboard.general.string = look.pick.text; Haptic.tap(); store.say("已复制") } label: { Image(systemName: "doc.on.doc").frame(width: 34, height: 34) }.accessibilityLabel("复制")
+                Button { store.speak(look.pick.text) } label: { Image(systemName: "speaker.wave.2").frame(width: 34, height: 34) }.accessibilityLabel("朗读")
             }
-            .font(.system(size: 13)).foregroundStyle(Color.soft).buttonStyle(.plain).padding(.top, 13)
+            .font(.system(size: 13)).foregroundStyle(Color.soft).buttonStyle(PressStyle()).padding(.top, 5)
         }
-        .padding(.horizontal, 18).padding(.bottom, 14).foregroundStyle(Color.ink)
-        .glass(RoundedRectangle(cornerRadius: 28, style: .continuous)).shield("lookup")
+        .padding(.horizontal, 18).padding(.bottom, 8).foregroundStyle(Color.ink)
+        .contentShape(RoundedRectangle(cornerRadius: 28, style: .continuous)).glass(RoundedRectangle(cornerRadius: 28, style: .continuous)).shield("lookup")
         .frame(maxWidth: 620)
         .offset(y: drag > 0 ? drag : drag * 0.15)
         .gesture(DragGesture(minimumDistance: 8).onChanged { drag = $0.translation.height }.onEnded { end in

@@ -46,7 +46,6 @@ struct Tabs: View {
             SentenceBook().tabItem { Label("句子", systemImage: "text.quote") }.tag(Tab.sentences)
             StatsScreen().tabItem { Label("统计", systemImage: "chart.bar") }.tag(Tab.stats)
         }
-        .shrinkingTabBar()
         .sheet(item: $store.sheet) { sheet in
             Group {
                 switch sheet {
@@ -70,7 +69,7 @@ struct ToastView: View {
                 HStack(spacing: 9) {
                     if let symbol = toast.symbol { Image(systemName: symbol).font(.system(size: 13, weight: .semibold)) }
                     Text(toast.text).font(.system(size: 14, weight: .medium)).lineLimit(3)
-                    if let undo = toast.undo { Button("撤销") { undo(); withAnimation(.snappy) { store.toast = nil } }.font(.system(size: 14, weight: .semibold)).padding(.leading, 4) }
+                    if let undo = toast.undo { Button("撤销") { undo(); withAnimation(.snappy) { store.toast = nil } }.font(.system(size: 14, weight: .semibold)).buttonStyle(PressStyle()).padding(.leading, 4) }
                 }
                 .foregroundStyle(Color.ink).padding(.horizontal, 17).padding(.vertical, 11).glass(Capsule()).shield("toast").padding(.horizontal, 24).padding(.top, 6)
                 .transition(.move(edge: .top).combined(with: .opacity).combined(with: .scale(scale: 0.92)))
