@@ -89,7 +89,7 @@ final class JourneyTests: XCTestCase {
         if finish {
             for _ in 0..<16 where !app.staticTexts["全部过关"].exists && deck.firstMatch.exists { deck.element(boundBy: 0).tap(); pause(0.9); middle.tap(); pause(0.7); middle.tap(); pause(1.1) }
             wait(app.staticTexts["全部过关"], "全部过关", 5); pause(1); shot("\(prefix)-g-finished")
-            app.buttons["收起"].allElementsBoundByIndex.last?.tap(); pause(2.2); return
+            app.buttons["收起"].firstMatch.tap(); pause(2.2); return
         }
         app.buttons["收起"].firstMatch.tap(); pause(2.2)
     }
