@@ -12,7 +12,7 @@ enum Ink {
     static let paper = pair(0xF8F6F1, 0x121212), text = pair(0x1F1F1D, 0xE8E6E1), soft = pair(0x6A6761, 0xA3A19C)
     static let tile = pair(0xEEEBE4, 0x1B1B1A), raised = pair(0xFDFCF9, 0x1A1A19), line = pair(0xDEDAD1, 0x2E2E2C), hair = pair(0xEBE8E1, 0x1E1E1D)
     static let track = pair(0xE6E3DC, 0x262625), bar = pair(0x3B3A37, 0xCFCDC8), alarm = pair(0xC4262E, 0xFF9298)
-    static let card = pair(0x1F1F1D, 0xF1EFEA), cardInk = pair(0xF1EFEA, 0x121212), cardSoft = pair(0xC9C6BF, 0x4A4945)
+    static let card = pair(0x1F1F1D, 0xF1EFEA), cardEdge = pair(0x4A4945, 0xCFCCC4), cardInk = pair(0xF1EFEA, 0x121212), cardSoft = pair(0xC9C6BF, 0x4A4945)
 }
 extension Color {
     static let paper = Color(Ink.paper), ink = Color(Ink.text), soft = Color(Ink.soft), tile = Color(Ink.tile), raised = Color(Ink.raised)

@@ -111,6 +111,7 @@ private final class Token: UIView {
         transform = CGAffineTransform(rotationAngle: pose.r * .pi / 180).scaledBy(x: pose.s, y: pose.s)
         let height = pose.h / pose.s, box = CGRect(x: 0, y: (cardSize.height - height) / 2, width: cardSize.width, height: height)
         for face in [back, front] where face.bounds.size != box.size || face.layer.cornerRadius != pose.radius / pose.s {
+            face.layer.borderWidth = 0.8 / pose.s; face.layer.borderColor = Ink.cardEdge.resolvedColor(with: traitCollection).cgColor
             face.bounds = CGRect(origin: .zero, size: box.size); face.center = CGPoint(x: box.midX, y: box.midY); face.layer.cornerRadius = pose.radius / pose.s
             face.layer.shadowPath = UIBezierPath(roundedRect: face.bounds, cornerRadius: pose.radius / pose.s).cgPath
         }
@@ -232,7 +233,7 @@ final class CardTableView: UIView {
     }
 
     private func spots(_ count: Int) -> [Pose] {
-        let s: CGFloat = bounds.width < 640 ? 0.345 : 0.46, w = cardSize.width * s, h = cardSize.height * s, bottom = safeAreaInsets.bottom + 40
+        let s: CGFloat = bounds.width < 640 ? 0.315 : 0.44, w = cardSize.width * s, h = cardSize.height * s, bottom = safeAreaInsets.bottom + 40
         let area = CGSize(width: max(w, bounds.width - 24 - w), height: max(h, bounds.height - top - bottom - h))
         let columns = max(1, Int((CGFloat(count) * area.width / area.height).squareRoot().rounded(.up))), rows = max(1, Int((Double(count) / Double(columns)).rounded(.up)))
         return Array(0..<(columns * rows)).shuffled().prefix(count).map { cell in

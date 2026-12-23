@@ -8,7 +8,7 @@ final class JourneyTests: XCTestCase {
     private func shot(_ name: String) { let picture = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); picture.name = name; picture.lifetime = .keepAlways; add(picture) }
     private func pause(_ seconds: Double) { RunLoop.current.run(until: Date(timeIntervalSinceNow: seconds)) }
     private func wait(_ element: XCUIElement, _ what: String, _ seconds: Double = 12) { XCTAssertTrue(element.waitForExistence(timeout: seconds), "没有出现：\(what)") }
-    private func tab(_ name: String) { app.tabBars.buttons[name].tap(); pause(1.2) }
+    private func tab(_ name: String) { if !app.tabBars.buttons[name].exists { app.swipeDown(); app.swipeDown(); pause(0.8) }; app.tabBars.buttons[name].tap(); pause(1.2) }
     private func closeSheet() { app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.13)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98))); pause(1) }
     private func signIn() {
         let name = app.textFields["username"]; wait(name, "登录页", 25); name.tap(); name.typeText("kael")
@@ -33,9 +33,8 @@ final class JourneyTests: XCTestCase {
         // Tap a word, then save it.
         let text = app.textViews["article"], card = app.otherElements["lookup"]
         text.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 130, dy: 14)).tap()
-        wait(card, "查词卡片"); wait(app.staticTexts["translation"], "释义"); pause(0.6); shot("03-lookup")
-        let save = app.buttons["收藏"]
-        if save.exists, save.isEnabled { save.tap(); pause(0.5); shot("04-saved") }
+        pause(0.4); print("TRACE", text.label); wait(card, "查词卡片"); wait(app.staticTexts["translation"], "释义"); pause(0.6); shot("03-lookup")
+        let save = app.buttons["收藏"]; wait(save, "收藏按钮"); save.tap(); pause(0.5); shot("04-saved")
         pause(1.5)
         // Drag across a few words.
         text.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 60, dy: 190)).press(forDuration: 0.8, thenDragTo: text.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 250, dy: 190)))

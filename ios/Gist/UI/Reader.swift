@@ -53,7 +53,7 @@ struct ReaderScreen: View {
                 }
             }
         }
-        .sheet(isPresented: $showStyle) { StyleSheet(styleData: $styleData, examMarks: $examMarks, bilingual: $bilingual).presentationDetents([.height(470)]).presentationBackground(Color.paper).presentationDragIndicator(.visible) }
+        .sheet(isPresented: $showStyle) { StyleSheet(styleData: $styleData, examMarks: $examMarks, bilingual: $bilingual).presentationDetents([.height(450)]).presentationBackground(Color.paper).presentationDragIndicator(.visible) }
         .task(id: article) { prepare() }
         .task(id: TranslationJob(article: article.id, on: bilingual, ready: store.ai.connected && parts?.id == article.id)) { await translateAll() }
         .onAppear { clock.start(store) }
@@ -84,7 +84,7 @@ struct ReaderScreen: View {
             HStack(alignment: .center) {
                 Text("\(count.words.formatted()) 词 · 约 \(count.minutes) 分钟" + (examMarks && count.exam > 0 ? " · 考研词 \(count.exam)" : "")).foregroundStyle(Color.soft)
                 Spacer(minLength: 8)
-                Button { if !bilingual, !store.ai.connected { store.say("先在设置里连接 AI 模型"); store.sheet = .settings } else { bilingual.toggle(); Haptic.tap() } } label: {
+                Button { if !bilingual, !store.ai.connected { store.say("先在设置里连接 AI 模型"); store.sheet = .settings } else { close(); bilingual.toggle(); Haptic.tap() } } label: {
                     Label(bilingual ? "关闭对照" : "全文对照", systemImage: "text.alignleft").labelStyle(.titleAndIcon).padding(.horizontal, 11).padding(.vertical, 6).overlay(Capsule().strokeBorder(bilingual ? Color.ink : Color.line))
                 }.buttonStyle(PressStyle())
             }.font(.system(size: 13))

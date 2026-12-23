@@ -34,7 +34,7 @@ struct WordBook: View {
             .searchable(text: $query, prompt: "搜索\(unit)或释义")
             .navigationTitle(chosen.map { "已选 \($0.count)" } ?? "\(unit)本")
             .toolbar { toolbar(cards) }
-            .sheet(item: $open) { word in WordCard(id: word.id).environment(store).tint(.ink).presentationDetents([.medium, .large]).presentationBackground(Color.paper).presentationDragIndicator(.visible) }
+            .sheet(item: $open) { word in WordCard(id: word.id).environment(store).tint(.ink).presentationDetents([.fraction(0.64), .large]).presentationBackground(Color.paper).presentationDragIndicator(.visible) }
             .confirmationDialog("删除选中的 \(chosen?.count ?? 0) 个\(unit)？", isPresented: $asking, titleVisibility: .visible) { Button("删除", role: .destructive) { if let ids = chosen { Task { if await store.removeWords(ids) { withAnimation { chosen = nil } } } } } } message: { Text("删除后不能恢复") }
             .confirmationDialog("重新翻译全部 \(store.words.count) 条？", isPresented: $retranslating, titleVisibility: .visible) { Button("开始") { Task { await store.retranslateAll() } } } message: { Text("单词和词组都按收藏时的那句话再翻一次。已经同步到墨墨的不会跟着改。") }
         }

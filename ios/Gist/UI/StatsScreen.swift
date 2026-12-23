@@ -106,7 +106,7 @@ struct BigNumber: View {
 }
 
 private func daysAxis(_ days: [String], today: String) -> some AxisContent {
-    AxisMarks(values: days.enumerated().filter { $0.offset % 7 == 1 }.map(\.element)) { mark in AxisValueLabel { if let day = mark.as(String.self) { Text(Stamp.day(day, today: today).replacingOccurrences(of: "月", with: "/").replacingOccurrences(of: "日", with: "")).font(.system(size: 11)).foregroundStyle(Color.soft) } } }
+    AxisMarks(values: days.enumerated().filter { $0.offset % 7 == 6 }.map(\.element)) { mark in AxisValueLabel { if let day = mark.as(String.self) { Text(Stamp.day(day, today: today).replacingOccurrences(of: "月", with: "/").replacingOccurrences(of: "日", with: "")).font(.system(size: 11)).foregroundStyle(Color.soft) } } }
 }
 /// A round top for the scale, so the tallest bar nearly fills the chart.
 private func ceiling(_ value: Double) -> Double { [4, 10, 20, 30, 40, 60, 80, 100, 120, 160, 200, 240, 300].first { value <= $0 } ?? (value / 60).rounded(.up) * 60 }

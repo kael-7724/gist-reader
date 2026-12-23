@@ -74,7 +74,6 @@ private final class MarkLayout: NSLayoutManager {
     }
 }
 
-/// A text view refuses taps it does not know when it is asked itself, so the word tap answers to this instead.
 private final class TapRule: NSObject, UIGestureRecognizerDelegate {
     func gestureRecognizer(_ a: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith b: UIGestureRecognizer) -> Bool { true }
 }
@@ -92,6 +91,7 @@ final class ArticleUIView: UITextView, UITextViewDelegate {
     private(set) var page: ArticlePage?
     private let capital = UILabel()
     private let tapRule = TapRule()
+    private let tap = UITapGestureRecognizer()
     private var highlight = CALayer()
     private var pending: DispatchWorkItem?
     private var last = (text: "", at: Date.distantPast)
@@ -109,7 +109,7 @@ final class ArticleUIView: UITextView, UITextViewDelegate {
         tintColor = Ink.text; clipsToBounds = false; accessibilityIdentifier = "article"
         capital.isUserInteractionEnabled = false; capital.isAccessibilityElement = false; addSubview(capital)
         layer.insertSublayer(highlight, at: 0)
-        let tap = UITapGestureRecognizer(target: self, action: #selector(tapped)); tap.delegate = tapRule; addGestureRecognizer(tap)
+        tap.addTarget(self, action: #selector(tapped)); tap.delegate = tapRule; addGestureRecognizer(tap)
         setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
     }
     required init?(coder: NSCoder) { fatalError() }
@@ -119,6 +119,7 @@ final class ArticleUIView: UITextView, UITextViewDelegate {
     func show(_ next: ArticlePage) {
         guard next != page else { return }
         let anchor = page?.id == next.id ? topAnchor() : nil
+        if page?.style != next.style || page?.translations != next.translations { light(nil) }
         page = next; marks.unit = next.style.size
         store.setAttributedString(compose(next))
         measured = nil
@@ -187,7 +188,16 @@ final class ArticleUIView: UITextView, UITextViewDelegate {
 
     // MARK: Picking words
 
+    /// Read-only text views turn down taps they do not know; the word tap is ours.
+    override func gestureRecognizerShouldBegin(_ gesture: UIGestureRecognizer) -> Bool { gesture === tap || super.gestureRecognizerShouldBegin(gesture) }
+    private func trace(_ text: String) {
+        #if DEBUG
+        if ProcessInfo.processInfo.environment["GIST_BASE_URL"] != nil { accessibilityLabel = text }
+        #endif
+    }
+
     @objc private func tapped(_ gesture: UITapGestureRecognizer) {
+        trace("tap \(gesture.location(in: self)) selected \(selectedRange) length \(store.length)")
         if selectedRange.length > 0 { selectedRange = NSRange(location: 0, length: 0); return }
         let point = gesture.location(in: self)
         guard store.length > 0 else { return }
@@ -200,6 +210,7 @@ final class ArticleUIView: UITextView, UITextViewDelegate {
         let text = store.string as NSString, line = text.paragraphRange(for: NSRange(location: index, length: 0)), body = text.substring(with: line)
         guard let word = ArticleText.words(in: body).first(where: { NSLocationInRange(index - line.location, $0) }) else { onIdleTap(); return }
         let range = NSRange(location: line.location + word.location, length: word.length)
+        trace("tap \(point) → \(text.substring(with: range)) \(marks.lines(of: range).map(\.rect))")
         guard hit(range, point) else { onIdleTap(); return }
         Haptic.tap(.soft, 0.7)
         pick(range)
@@ -220,11 +231,18 @@ final class ArticleUIView: UITextView, UITextViewDelegate {
     private func settle() {
         guard selectedRange.length > 0 else { return }
         if TouchSpy.isTouching { textViewDidChangeSelection(self); return }
-        let range = selectedRange
+        let range = whole(selectedRange)
         selectedRange = NSRange(location: range.location, length: 0)
         pick(range)
     }
     func textView(_ textView: UITextView, editMenuForTextIn range: NSRange, suggestedActions: [UIMenuElement]) -> UIMenu? { UIMenu(children: []) }
+
+    /// Grows a selection that starts or stops inside a word to take in the whole word.
+    private func whole(_ range: NSRange) -> NSRange {
+        let text = store.string as NSString, lines = text.paragraphRange(for: range)
+        return ArticleText.words(in: text.substring(with: lines)).map { NSRange(location: $0.location + lines.location, length: $0.length) }
+            .filter { NSIntersectionRange($0, range).length > 0 }.reduce(range) { NSUnionRange($0, $1) }
+    }
 
     private func pick(_ raw: NSRange) {
         // Chinese lines are left out of a selection that runs across them.

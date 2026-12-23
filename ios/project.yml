@@ -42,7 +42,16 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: fun.kkpcenluv.gist.uitests
         GENERATE_INFOPLIST_FILE: "YES"
+  GistTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [{ path: GistTests }]
+    dependencies: [{ target: Gist }]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: fun.kkpcenluv.gist.tests
+        GENERATE_INFOPLIST_FILE: "YES"
 schemes:
   Gist:
-    build: { targets: { Gist: all, GistUITests: [test] } }
-    test: { targets: [GistUITests] }
+    build: { targets: { Gist: all, GistUITests: [test], GistTests: [test] } }
+    test: { targets: [GistTests, GistUITests] }
