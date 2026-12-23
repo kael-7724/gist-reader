@@ -3,90 +3,70 @@ name: iOS app
 on:
   workflow_dispatch:
   push:
-    branches: [main]
-    paths: ["mobile/**", ".github/workflows/ios.yml"]
+    paths: ["ios/**", ".github/workflows/ios.yml"]
+
+env:
+  # Newest Xcode on the runner, so the app gets the Liquid Glass SDK.
+  PICK_XCODE: XC=$(ls -d /Applications/Xcode*.app | grep -v -i beta | sort -V | tail -1); sudo xcode-select -s "$XC"; xcodebuild -version
 
 jobs:
   ipa:
-    name: Unsigned IPA (device)
-    runs-on: macos-15
-    defaults:
-      run:
-        working-directory: mobile
+    name: Unsigned IPA
+    runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - run: npm ci
-      - run: npx cap sync ios
-      - name: Build for iPhone without signing
+      - run: eval "$PICK_XCODE"; brew install xcodegen -q
+      - name: Core logic matches the website
         run: |
+          npm install --no-save --no-package-lock --prefix /tmp/wink wink-lemmatizer@3.0.4 >/dev/null
+          mkdir -p node_modules && cp -R /tmp/wink/node_modules/wink-* node_modules/
+          node ios/Tests/parity.mjs > /tmp/expected.txt
+          xcrun swiftc -O -o /tmp/core ios/Gist/Core/{Lemma,Memory,ArticleText,Coverage}.swift ios/Tests/main.swift && /tmp/core . /tmp/expected.txt
+      - name: Build
+        working-directory: ios
+        run: |
+          xcodegen -q
           set -o pipefail
-          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release \
-            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
-            build | tail -40
-      - name: Package IPA
+          xcodebuild -project Gist.xcodeproj -scheme Gist -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build 2>&1 | tee build.log | grep -E "error:|warning: .*Gist/|BUILD" || (tail -40 build.log; exit 1)
+      - name: Package
+        working-directory: ios
         run: |
-          mkdir -p out/Payload
-          cp -R build/Build/Products/Release-iphoneos/App.app out/Payload/
-          cd out && zip -qry Gist.ipa Payload && ls -la Gist.ipa
-          /usr/libexec/PlistBuddy -c 'Print' Payload/App.app/Info.plist | head -40
+          mkdir -p Payload && cp -R build/Build/Products/Release-iphoneos/Gist.app Payload/
+          /usr/libexec/PlistBuddy -c Print Payload/Gist.app/Info.plist | head -60; ls -la Payload/Gist.app; zip -qry Gist.ipa Payload; ls -la Gist.ipa
       - uses: actions/upload-artifact@v4
-        with:
-          name: Gist-ipa
-          path: mobile/out/Gist.ipa
-          if-no-files-found: error
+        with: { name: Gist-ipa, path: ios/Gist.ipa, if-no-files-found: error }
 
-  simulator:
-    name: Simulator screenshots
-    runs-on: macos-15
-    defaults:
-      run:
-        working-directory: mobile
+  journey:
+    name: Walk through the app in a simulator
+    runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - run: npm ci
-      - name: Boot an iPhone simulator
+        with: { node-version: 22, cache: npm }
+      - run: eval "$PICK_XCODE"; brew install xcodegen -q
+      - name: Start the real website with demo data
         run: |
-          UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; c=[x for r,l in d.items() if 'iOS' in r for x in l if x['name'].startswith('iPhone') and 'Pro' in x['name'] and 'Max' not in x['name']]; print(c[-1]['udid'])")
-          echo "UDID=$UDID" >> $GITHUB_ENV
-          xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b
-          xcrun simctl list devices | grep Booted
-          mkdir -p shots
-      - name: Build and run the real app (live site)
+          npm ci --no-audit --no-fund 2>&1 | tail -2
+          npm run build 2>&1 | tail -2 && node self-host/prepare.mjs
+          sed 's/"ADMIN_USER": "admin"/"ADMIN_USER": "kael"/' wrangler.self-host.example.jsonc > wrangler.self-host.jsonc
+          printf 'GIST_PASSWORD=%s\nADMIN_PASSWORD=localtest1\nMAIMEMO_ENCRYPTION_KEY=%s\nIMPORT_TOKEN=%s\n' "$(openssl rand -hex 24)" "$(openssl rand -hex 24)" "$(openssl rand -hex 24)" > .dev.vars
+          npx wrangler d1 migrations apply gist-selfhost-db --local --config wrangler.self-host.jsonc | tail -2
+          npx wrangler d1 execute gist-selfhost-db --local --config wrangler.self-host.jsonc --file ios/Tests/demo.sql | tail -2
+          (nohup npx wrangler dev --config wrangler.self-host.jsonc --local --port 8799 > /tmp/site.log 2>&1 &)
+          (nohup node ios/Tests/proxy.mjs 8800 8799 > /tmp/proxy.log 2>&1 &)
+          for i in $(seq 30); do curl -sf -o /dev/null localhost:8800/login && break; sleep 2; done; curl -s -o /dev/null -w 'site %{http_code}\n' localhost:8800/login
+      - name: Run
+        working-directory: ios
         run: |
+          xcodegen -q
+          UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; c=[(r,x['name'],x['udid']) for r,l in d.items() if 'iOS' in r for x in l if x['name'].startswith('iPhone')]; c.sort(key=lambda a:(a[0],'Pro' in a[1] and 'Max' not in a[1])); print(c[-1][2]); print(c[-1],file=sys.stderr)")
+          xcrun simctl boot $UDID; xcrun simctl bootstatus $UDID -b | tail -1; xcrun simctl ui $UDID appearance light
+          xcrun simctl status_bar $UDID override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4
           set -o pipefail
-          npx cap sync ios
-          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator \
-            -destination "id=$UDID" -derivedDataPath simbuild CODE_SIGNING_ALLOWED=NO build | tail -5
-          APP=simbuild/Build/Products/Debug-iphonesimulator/App.app
-          xcrun simctl install "$UDID" "$APP"
-          xcrun simctl ui "$UDID" appearance light
-          xcrun simctl launch "$UDID" fun.kkpcenluv.gist; sleep 1.2; xcrun simctl io "$UDID" screenshot shots/0-launch-light.png
-          sleep 14; xcrun simctl io "$UDID" screenshot shots/1-login-light.png
-          xcrun simctl terminate "$UDID" fun.kkpcenluv.gist
-          xcrun simctl ui "$UDID" appearance dark
-          xcrun simctl launch "$UDID" fun.kkpcenluv.gist; sleep 1.2; xcrun simctl io "$UDID" screenshot shots/2-launch-dark.png
-          sleep 14; xcrun simctl io "$UDID" screenshot shots/3-login-dark.png
-          xcrun simctl terminate "$UDID" fun.kkpcenluv.gist
-      - name: Layout harness (full-height page like the reader)
-        run: |
-          set -o pipefail
-          cp test/harness.html www/index.html
-          python3 -c "import json; c=json.load(open('capacitor.config.json')); c['server'].pop('url'); c['server'].pop('errorPath'); json.dump(c,open('capacitor.config.json','w'))"
-          npx cap sync ios
-          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator \
-            -destination "id=$UDID" -derivedDataPath simbuild CODE_SIGNING_ALLOWED=NO build | tail -5
-          xcrun simctl install "$UDID" simbuild/Build/Products/Debug-iphonesimulator/App.app
-          xcrun simctl launch "$UDID" fun.kkpcenluv.gist; sleep 8
-          xcrun simctl io "$UDID" screenshot shots/4-harness.png
+          xcodebuild test -project Gist.xcodeproj -scheme Gist -destination "id=$UDID" -derivedDataPath build -resultBundlePath result.xcresult CODE_SIGNING_ALLOWED=NO 2>&1 | tee test.log | grep -E "error:|Test Case|没有|TEST|Assertion" || true
+          xcrun xcresulttool export attachments --path result.xcresult --output-path shots
+          grep -q "TEST SUCCEEDED" test.log
       - uses: actions/upload-artifact@v4
         if: always()
-        with:
-          name: simulator-shots
-          path: mobile/shots/
+        with: { name: journey, path: "ios/shots\nios/test.log\n/tmp/site.log" }
