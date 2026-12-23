@@ -165,13 +165,21 @@ enum Appearance: String, CaseIterable, Identifiable {
     }
 }
 
+/// Floating cards tell the article where they are, so a touch on a card never reaches the words underneath.
+enum Shield { @MainActor static var frames: [String: CGRect] = [:] }
+extension View {
+    func shield(_ name: String) -> some View {
+        onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { Shield.frames[name] = $0 }.onDisappear { Shield.frames[name] = nil }
+    }
+}
+
 /// Knows how many fingers are down and where the last one landed, without getting in the way of any gesture.
 final class TouchSpy: UIGestureRecognizer, UIGestureRecognizerDelegate {
     @MainActor static var isTouching = false
     @MainActor static var last = CGPoint.zero
     @MainActor static var lastActivity = Date.now
-    @MainActor static func install() {
-        guard let window = Appearance.window, !(window.gestureRecognizers ?? []).contains(where: { $0 is TouchSpy }) else { return }
+    @MainActor static func install(on window: UIWindow? = Appearance.window) {
+        guard let window, !(window.gestureRecognizers ?? []).contains(where: { $0 is TouchSpy }) else { return }
         let spy = TouchSpy(target: nil, action: nil); spy.cancelsTouchesInView = false; spy.delaysTouchesEnded = false; spy.delegate = spy
         window.addGestureRecognizer(spy)
     }

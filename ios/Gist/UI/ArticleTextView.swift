@@ -188,6 +188,11 @@ final class ArticleUIView: UITextView, UITextViewDelegate {
 
     // MARK: Picking words
 
+    override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
+        let place = convert(point, to: nil)
+        return super.point(inside: point, with: event) && !Shield.frames.values.contains { $0.contains(place) }
+    }
+
     /// Read-only text views turn down taps they do not know; the word tap is ours.
     override func gestureRecognizerShouldBegin(_ gesture: UIGestureRecognizer) -> Bool { gesture === tap || super.gestureRecognizerShouldBegin(gesture) }
     private func trace(_ text: String) {
@@ -292,7 +297,8 @@ final class ArticleUIView: UITextView, UITextViewDelegate {
 
     override func didMoveToWindow() {
         super.didMoveToWindow()
-        guard window != nil else { watching = nil; return }
+        guard let window else { watching = nil; return }
+        TouchSpy.install(on: window)
         var view = superview
         while let current = view, !(current is UIScrollView) { view = current.superview }
         guard let found = view as? UIScrollView else { return }

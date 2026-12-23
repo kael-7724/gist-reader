@@ -72,7 +72,7 @@ struct ToastView: View {
                     Text(toast.text).font(.system(size: 14, weight: .medium)).lineLimit(3)
                     if let undo = toast.undo { Button("撤销") { undo(); withAnimation(.snappy) { store.toast = nil } }.font(.system(size: 14, weight: .semibold)).padding(.leading, 4) }
                 }
-                .foregroundStyle(Color.ink).padding(.horizontal, 17).padding(.vertical, 11).glass(Capsule()).padding(.horizontal, 24).padding(.top, 6)
+                .foregroundStyle(Color.ink).padding(.horizontal, 17).padding(.vertical, 11).glass(Capsule()).shield("toast").padding(.horizontal, 24).padding(.top, 6)
                 .transition(.move(edge: .top).combined(with: .opacity).combined(with: .scale(scale: 0.92)))
                 .id(toast.id).accessibilityIdentifier("toast")
                 .task(id: toast.id) { try? await Task.sleep(for: .seconds(toast.undo == nil ? 2.2 : 3.2)); if store.toast?.id == toast.id { withAnimation(.snappy) { store.toast = nil } } }

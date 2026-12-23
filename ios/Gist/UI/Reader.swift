@@ -264,7 +264,7 @@ struct LookupCard: View {
             .font(.system(size: 13)).foregroundStyle(Color.soft).buttonStyle(.plain).padding(.top, 13)
         }
         .padding(.horizontal, 18).padding(.bottom, 14).foregroundStyle(Color.ink)
-        .glass(RoundedRectangle(cornerRadius: 28, style: .continuous))
+        .glass(RoundedRectangle(cornerRadius: 28, style: .continuous)).shield("lookup")
         .frame(maxWidth: 620)
         .offset(y: drag > 0 ? drag : drag * 0.15)
         .gesture(DragGesture(minimumDistance: 8).onChanged { drag = $0.translation.height }.onEnded { end in

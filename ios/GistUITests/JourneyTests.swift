@@ -34,7 +34,7 @@ final class JourneyTests: XCTestCase {
         let text = app.textViews["article"], card = app.otherElements["lookup"]
         text.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 130, dy: 14)).tap()
         pause(0.4); print("TRACE", text.label); wait(card, "查词卡片"); wait(app.staticTexts["translation"], "释义"); pause(0.6); shot("03-lookup")
-        let save = app.buttons["收藏"]; if save.waitForExistence(timeout: 3) { save.tap(); pause(0.5); shot("04-saved") }
+        let save = app.buttons["收藏"]; wait(save, "收藏按钮", 3); save.tap(); shot("04-saved")
         pause(1.5)
         // Drag across a few words.
         text.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 60, dy: 190)).press(forDuration: 0.8, thenDragTo: text.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 250, dy: 190)))
@@ -49,7 +49,7 @@ final class JourneyTests: XCTestCase {
         app.navigationBars.buttons["今日精选"].tap(); pause(1.8); shot("11-picks")
         app.buttons["加入文章库"].firstMatch.tap(); wait(app.buttons["阅读"].firstMatch, "精选加入文章库"); closeSheet()
 
-        tab("单词"); shot("12-words")
+        tab("单词"); shot("12-words"); XCTAssertTrue(app.buttons["language，语言"].exists, "刚收藏的词不在单词本里")
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'complaint'")).firstMatch.tap(); pause(1.2); shot("13-word"); closeSheet()
         app.navigationBars.buttons["隐藏释义"].tap(); pause(0.7); shot("14-hidden"); app.navigationBars.buttons["显示释义"].tap(); pause(0.5)
         cards(prefix: "15-cards"); 
@@ -57,7 +57,7 @@ final class JourneyTests: XCTestCase {
         tab("句子"); shot("26-sentences")
         tab("统计"); pause(2); shot("27-stats"); app.swipeUp(); pause(1); shot("28-stats"); app.swipeUp(); pause(1); shot("29-stats"); app.swipeUp(); pause(1); shot("30-stats"); app.swipeUp(); pause(1); shot("31-stats")
         XCTAssertTrue(app.staticTexts["词组翻卡"].exists || app.staticTexts["最常忘的词组"].exists || app.staticTexts["每日记录"].exists)
-        tab("单词"); tab("统计"); app.navigationBars.buttons["设置"].tap(); pause(1.2); shot("32-settings")
+        app.navigationBars.buttons["设置"].tap(); pause(1.2); shot("32-settings")
         app.buttons["账号管理"].firstMatch.tap(); pause(1.6)
         let field = app.textFields["用户名"]; if field.waitForExistence(timeout: 4) { field.tap(); field.typeText("lin-\(Int.random(in: 1000...9999))"); app.buttons["创建"].tap(); pause(2) }
         shot("33-admin")
