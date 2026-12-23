@@ -43,13 +43,18 @@ final class JourneyTests: XCTestCase {
         app.swipeDown(); app.swipeDown(); pause(0.6)
         app.buttons["全文对照"].firstMatch.tap(); pause(2.5); shot("07-bilingual"); app.buttons["关闭对照"].firstMatch.tap(); pause(0.5)
 
-        app.navigationBars.buttons["阅读设置"].tap(); pause(1); shot("08-style"); closeSheet()
+        // 标记模式: one tap files the word without showing its meaning.
+        app.navigationBars.buttons["查词模式"].tap(); pause(2.6)
+        text.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 336, dy: 14)).tap(); pause(0.5); shot("07-marked"); XCTAssertFalse(card.exists, "标记模式不该弹出卡片")
+        app.navigationBars.buttons["标记模式"].tap(); pause(2)
+        app.navigationBars.buttons["阅读设置"].tap(); pause(1); shot("08-style")
+        app.buttons["黑夜"].tap(); pause(1.4); shot("08-style-dark"); app.buttons["跟随系统"].tap(); pause(1); closeSheet()
         app.navigationBars.buttons["文章库"].tap(); pause(1.2); shot("09-library")
         app.navigationBars.buttons["添加文章"].tap(); pause(1.2); shot("10-add"); closeSheet()
         app.navigationBars.buttons["今日精选"].tap(); pause(1.8); shot("11-picks")
         app.buttons["加入文章库"].firstMatch.tap(); wait(app.buttons["阅读"].firstMatch, "精选加入文章库"); closeSheet()
 
-        tab("单词"); shot("12-words"); XCTAssertTrue(app.buttons["language，语言"].exists, "刚收藏的词不在单词本里")
+        tab("单词"); shot("12-words"); XCTAssertTrue(app.buttons["language，语言"].exists, "刚收藏的词不在单词本里"); XCTAssertTrue(app.buttons["result，结果"].exists, "标记的词不在单词本里")
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'complaint'")).firstMatch.tap(); pause(1.2); shot("13-word"); closeSheet()
         app.navigationBars.buttons["隐藏释义"].tap(); pause(0.7); shot("14-hidden"); app.navigationBars.buttons["显示释义"].tap(); pause(0.5)
         cards(prefix: "15-cards"); 
