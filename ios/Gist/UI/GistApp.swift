@@ -83,7 +83,12 @@ struct ToastView: View {
 
 struct LoginView: View {
     @Environment(Store.self) private var store
-    @State private var username = "", password = "", error = "", busy = false, shown = false, shake = 0
+    @State private var username = ""
+    @State private var password = ""
+    @State private var error = ""
+    @State private var busy = false
+    @State private var shown = false
+    @State private var shake = 0
     @FocusState private var focus: Int?
     var body: some View {
         ScrollView {

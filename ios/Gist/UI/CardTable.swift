@@ -6,7 +6,13 @@ struct CardSession: Identifiable {
     var pool: [Word], wall: [Word], frames: [Int: CGRect], phrases: Bool
 }
 
-@Observable final class CardScore { var passed = 0, total = 0, playing = false, finished = false, hint: String? = "点牌翻开" }
+@Observable final class CardScore {
+    var passed = 0
+    var total = 0
+    var playing = false
+    var finished = false
+    var hint: String? = "点牌翻开"
+}
 
 /// The flashcard table, laid over the whole screen.
 struct CardTableScreen: View {
@@ -162,7 +168,7 @@ final class CardTableView: UIView {
     private var jobs: [Int: Job] = [:], nextJob = 0, clock: CADisplayLink?, now = 0.0
     private static let linear: (CGFloat) -> CGFloat = { $0 }, easeOut: (CGFloat) -> CGFloat = { 1 - pow(1 - $0, 3) }, easeIn: (CGFloat) -> CGFloat = { $0 * $0 }, both: (CGFloat) -> CGFloat = { $0 < 0.5 ? 4 * $0 * $0 * $0 : 1 - pow(-2 * $0 + 2, 3) / 2 }, glide: (CGFloat) -> CGFloat = { 1 - pow(1 - $0, 4) }
 
-    private func animate(_ length: Double, delay: Double = 0, _ ease: @escaping (CGFloat) -> CGFloat = CardTableView.easeOut, _ step: @escaping (CGFloat) -> Void, done: @escaping () -> Void = {}) {
+    private func tween(_ length: Double, delay: Double = 0, _ ease: @escaping (CGFloat) -> CGFloat = CardTableView.easeOut, _ step: @escaping (CGFloat) -> Void, done: @escaping () -> Void = {}) {
         jobs[nextJob] = Job(delay: now + (still ? 0 : delay), length: still ? 0.001 : length, ease: ease, step: step, done: done); nextJob += 1
     }
     @objc private func tick(_ link: CADisplayLink) {
@@ -209,19 +215,19 @@ final class CardTableView: UIView {
             guard let frame = visible(word.id) else { return nil }
             let token = Token(word); token.dress(as: frame); token.pose = .wall(frame); token.show(.wall, angle: 0); token.isAccessibilityElement = false; insertSubview(token, at: 0); return token
         }
-        for token in extras { animate(0.32, { token.alpha = 1 - $0 }) }
+        for token in extras { tween(0.32, { token.alpha = 1 - $0 }) }
         var latest = 0.0
         for token in tokens {
             guard let frame = visible(token.word.id) else { token.pose = .table(.random(in: 0...bounds.width), -240, 0, 0.35, alpha: 0); continue }
             token.dress(as: frame); token.pose = .wall(frame); token.show(.wall, angle: 0)
             let wave = Double(frame.midX / bounds.width) * 0.17 + Double(frame.midY / bounds.height) * 0.34
             latest = max(latest, wave + 0.53)
-            animate(0.21, delay: wave, Self.easeIn, { token.show(.wall, angle: $0 * 90) }, done: { [weak self] in
+            tween(0.21, delay: wave, Self.easeIn, { token.show(.wall, angle: $0 * 90) }, done: { [weak self] in
                 Haptic.tap(.light, 0.45)
-                self?.animate(0.32, { token.show(.back, angle: -90 + $0 * 90) })
+                self?.tween(0.32, { token.show(.back, angle: -90 + $0 * 90) })
             })
         }
-        animate(latest + 0.12, Self.linear, { _ in }, done: { [weak self] in self?.scatter() })
+        tween(latest + 0.12, Self.linear, { _ in }, done: { [weak self] in self?.scatter() })
     }
 
     private func spots(_ count: Int) -> [Pose] {
@@ -262,7 +268,7 @@ final class CardTableView: UIView {
             let rate = CGFloat.random(in: 3.6...4.6), wobble = (size: CGFloat.random(in: 3...8), speed: CGFloat.random(in: 2.2...3.4), start: CGFloat.random(in: 0...6.28))
             var home = token.home; home.r = max(-40, min(40, home.r * 0.5 + (kick < 0 ? -1 : 1) * .random(in: 6...24))); token.home = home
             last = max(last, hit + 1.75)
-            animate(1.75, delay: hit, Self.linear, { t in
+            tween(1.75, delay: hit, Self.linear, { t in
                 let u = t * 1.75, f = 1 - (1 + rate * u) * exp(-rate * u), swerve = kick * sin(.pi * f)
                 let flutter = wobble.size * sin(u * wobble.speed * 6.28 + wobble.start) * exp(-3.2 * u) * (1 - exp(-10 * u)), k = min(1, u / 0.35), up = 1 + 0.09 * sin(.pi * min(1, u / 0.8))
                 var pose = from.mixed(home, k * k * (3 - 2 * k))
@@ -271,7 +277,7 @@ final class CardTableView: UIView {
                 token.pose = pose
             }, done: { token.pose = home })
         }
-        animate(last + 0.05, Self.linear, { _ in }, done: { [weak self] in self?.play() })
+        tween(last + 0.05, Self.linear, { _ in }, done: { [weak self] in self?.play() })
     }
     private func play() { phase = .playing; busy = false; score.playing = true; score.hint = "点牌翻开" }
 
@@ -281,26 +287,26 @@ final class CardTableView: UIView {
     private var pile: Pose { .table(bounds.width - 48, top - 34, -12, 0.06, alpha: 0) }
     private func flip(_ token: Token, to side: Token.Side, delay: Double = 0) {
         let from = token.side
-        animate(0.17, delay: delay, Self.easeIn, { token.show(from, angle: $0 * 90) }, done: { [weak self] in self?.animate(0.3, { token.show(side, angle: -90 + $0 * 90) }) })
+        tween(0.17, delay: delay, Self.easeIn, { token.show(from, angle: $0 * 90) }, done: { [weak self] in self?.tween(0.3, { token.show(side, angle: -90 + $0 * 90) }) })
     }
-    private func move(_ token: Token, to pose: Pose, _ length: Double, _ ease: @escaping (CGFloat) -> CGFloat = CardTableView.glide, done: @escaping () -> Void = {}) { let from = token.pose; animate(length, ease, { token.pose = from.mixed(pose, $0) }, done: done) }
+    private func move(_ token: Token, to pose: Pose, _ length: Double, _ ease: @escaping (CGFloat) -> CGFloat = CardTableView.glide, done: @escaping () -> Void = {}) { let from = token.pose; tween(length, ease, { token.pose = from.mixed(pose, $0) }, done: done) }
 
     fileprivate func tap(_ token: Token) {
         guard phase == .playing, !busy, !token.gone else { return }
         if lifted == nil {
             busy = true; lifted = token; liftedChinese = false; token.frozen = true; token.layer.zPosition = 9001; token.reveal(0)
             Haptic.tap(.medium, 0.8); score.hint = "再点看中文"; accessibilityElements = [token]
-            animate(0.35, { [veil] in veil.alpha = $0 }); move(token, to: middle, 0.56); flip(token, to: .front, delay: 0.06)
+            tween(0.35, { [veil] in veil.alpha = $0 }); move(token, to: middle, 0.56); flip(token, to: .front, delay: 0.06)
             token.accessibilityLabel = token.word.text
-            animate(0.5, Self.linear, { _ in }, done: { [weak self] in self?.busy = false })
+            tween(0.5, Self.linear, { _ in }, done: { [weak self] in self?.busy = false })
         } else if lifted === token {
-            if !liftedChinese { liftedChinese = true; score.hint = "认识，再点一下　没想起来，点旁边"; Haptic.tap(.soft); token.accessibilityLabel = "\(token.word.text)，\(token.word.translation)"; animate(0.42, Self.glide, { token.reveal($0) }) }
+            if !liftedChinese { liftedChinese = true; score.hint = "认识，再点一下　没想起来，点旁边"; Haptic.tap(.soft); token.accessibilityLabel = "\(token.word.text)，\(token.word.translation)"; tween(0.42, Self.glide, { token.reveal($0) }) }
             else { pass(token) }
         }
     }
     private func pass(_ token: Token) {
         busy = true; lifted = nil; token.gone = true; reviewed.insert(token.word.id); onReview(token.word.id, .good); Haptic.done(); score.hint = nil
-        animate(0.3, { [veil] in veil.alpha = 1 - $0 })
+        tween(0.3, { [veil] in veil.alpha = 1 - $0 })
         var up = middle; up.s *= 1.05; up.h *= 1.05
         move(token, to: up, 0.14) { [weak self] in
             guard let self else { return }
@@ -317,7 +323,7 @@ final class CardTableView: UIView {
         guard let token = lifted, !busy else { return }
         busy = true; lifted = nil; score.hint = nil
         if liftedChinese { onReview(token.word.id, .again); Haptic.tap(.rigid, 0.7) } else { Haptic.tap(.light) }
-        animate(0.3, { [veil] in veil.alpha = 1 - $0 }); flip(token, to: .back)
+        tween(0.3, { [veil] in veil.alpha = 1 - $0 }); flip(token, to: .back)
         token.accessibilityLabel = "牌"; accessibilityElements = tokens.filter { !$0.gone }
         move(token, to: token.home, 0.54) { [weak self] in self?.busy = false; token.frozen = false; token.layer.zPosition = self?.nextLevel() ?? 100 }
     }
@@ -331,17 +337,17 @@ final class CardTableView: UIView {
         for (i, token) in tokens.enumerated() {
             token.pose = pile; token.home = places[i]
             let from = pile
-            animate(0.56, delay: Double(i) * 0.016, { token.pose = from.mixed(places[i], $0) })
+            tween(0.56, delay: Double(i) * 0.016, { token.pose = from.mixed(places[i], $0) })
         }
         Haptic.tap(.soft)
-        animate(0.62 + Double(tokens.count) * 0.016, Self.linear, { _ in }, done: { [weak self] in self?.play() })
+        tween(0.62 + Double(tokens.count) * 0.016, Self.linear, { _ in }, done: { [weak self] in self?.play() })
     }
 
     /// The cards fly back into the wall and turn face up again.
     func collect() {
         guard phase == .playing, !busy else { return }
         phase = .closing; score.playing = false; score.finished = false; wind = nil
-        jobs.removeAll(); animate(0.25, { [veil] in veil.alpha *= 1 - $0 }); lifted = nil; Haptic.tap(.soft)
+        jobs.removeAll(); tween(0.25, { [veil] in veil.alpha *= 1 - $0 }); lifted = nil; Haptic.tap(.soft)
         var last = 0.0
         for token in tokens {
             token.isHidden = false
@@ -351,10 +357,10 @@ final class CardTableView: UIView {
             let to = frame.map(Pose.wall) ?? .table(.random(in: 0...bounds.width), bounds.height + 180, .random(in: -20...20), 0.3, alpha: 0)
             let delay = frame.map { Double(1 - $0.midY / bounds.height) * 0.3 } ?? 0, length = Double.random(in: 0.54...0.66)
             last = max(last, delay + length + 0.5)
-            animate(length, delay: delay, Self.both, { token.pose = from.mixed(to, $0) }, done: { [weak self] in if frame != nil { self?.flip(token, to: .wall) } })
+            tween(length, delay: delay, Self.both, { token.pose = from.mixed(to, $0) }, done: { [weak self] in if frame != nil { self?.flip(token, to: .wall) } })
         }
-        for token in extras { animate(0.45, delay: 0.25, { token.alpha = $0 }) }
-        animate(last, Self.linear, { _ in }, done: { [weak self] in self?.onClosed() })
+        for token in extras { tween(0.45, delay: 0.25, { token.alpha = $0 }) }
+        tween(last, Self.linear, { _ in }, done: { [weak self] in self?.onClosed() })
     }
 
     // MARK: 4. Fingers: tap a card, drag a card, or hold the bare table to blow
@@ -388,7 +394,7 @@ final class CardTableView: UIView {
         var rest = grip.token.pose; rest.s = grip.from.s; rest.h = grip.from.h; rest.radius = grip.from.radius; rest.r += .random(in: -6...6)
         (rest.x, rest.y) = inside(rest.x, rest.y, rest.s); grip.token.home = rest
         let from = grip.token.pose
-        animate(0.34, { t in let spring = 1 - pow(1 - t, 3) * cos(t * 4); grip.token.pose = from.mixed(rest, spring) }, done: { grip.token.pose = rest; grip.token.frozen = false })
+        tween(0.34, { t in let spring = 1 - pow(1 - t, 3) * cos(t * 4); grip.token.pose = from.mixed(rest, spring) }, done: { grip.token.pose = rest; grip.token.frozen = false })
     }
     private func inside(_ x: CGFloat, _ y: CGFloat, _ s: CGFloat) -> (CGFloat, CGFloat) { let half = cardSize.width * s / 2; return (max(half, min(bounds.width - half, x)), max(top + 10, min(bounds.height - safeAreaInsets.bottom - 34, y))) }
 

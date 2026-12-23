@@ -3,17 +3,18 @@ import UniformTypeIdentifiers
 
 struct LibrarySheet: View {
     @Environment(Store.self) private var store
-    @State private var query = "", doomed: Article?, renaming: Article?, draft = ""
+    @State private var query = ""
+    @State private var doomed: Article?
+    @State private var renaming: Article?
+    @State private var draft = ""
     private var shown: [Article] { query.isEmpty ? store.articles : store.articles.filter { $0.title.localizedCaseInsensitiveContains(query) || $0.label.localizedCaseInsensitiveContains(query) } }
 
     var body: some View {
         NavigationStack {
             List {
                 ForEach(shown) { article in
-                    Button { store.open(article.id) } label: { row(article) }
+                    item(article)
                         .listRowBackground(Color.clear).listRowSeparatorTint(Color.hair).listRowInsets(EdgeInsets(top: 13, leading: 22, bottom: 13, trailing: 22))
-                        .swipeActions { Button("删除", role: .destructive) { doomed = article }; Button("简称") { rename(article) }.tint(Color.bar) }
-                        .contextMenu { Button("改简称", systemImage: "pencil") { rename(article) }; if let url = ArticleText.split(article.content).source?.url { Link(destination: url) { Label("打开原文", systemImage: "safari") } }; Button("删除", systemImage: "trash", role: .destructive) { doomed = article } }
                 }
             }
             .listStyle(.plain).page()
@@ -33,6 +34,18 @@ struct LibrarySheet: View {
             } message: { Text("收藏的单词和句子会保留") }
             .alert("文章简称", isPresented: Binding { renaming != nil } set: { if !$0 { renaming = nil } }) { TextField("最多 5 个字", text: $draft); Button("取消", role: .cancel) {}; Button("保存") { if let id = renaming?.id { let text = draft; Task { await store.rename(id, to: text) } } } }
         }
+    }
+    private func item(_ article: Article) -> some View {
+        Button { store.open(article.id) } label: { row(article) }
+            .swipeActions {
+                Button("删除", role: .destructive) { doomed = article }
+                Button("简称") { rename(article) }.tint(Color.bar)
+            }
+            .contextMenu {
+                Button("改简称", systemImage: "pencil") { rename(article) }
+                if let url = ArticleText.split(article.content).source?.url { Link(destination: url) { Label("打开原文", systemImage: "safari") } }
+                Button("删除", systemImage: "trash", role: .destructive) { doomed = article }
+            }
     }
     private func rename(_ article: Article) { draft = article.shortTitle ?? ""; renaming = article }
     private func row(_ article: Article) -> some View {
@@ -62,7 +75,9 @@ struct Dial: View {
 
 struct PicksSheet: View {
     @Environment(Store.self) private var store
-    @State private var busy: Int?, clearing = false, loaded = false
+    @State private var busy: Int?
+    @State private var clearing = false
+    @State private var loaded = false
     var body: some View {
         NavigationStack {
             ScrollView {
@@ -103,7 +118,12 @@ struct PicksSheet: View {
 
 struct AddArticle: View {
     @Environment(Store.self) private var store
-    @State private var url = "", draft = Draft(), choosing = false, busy = false, error = "", manual = false
+    @State private var url = ""
+    @State private var draft = Draft()
+    @State private var choosing = false
+    @State private var busy = false
+    @State private var error = ""
+    @State private var manual = false
     private var words: Int { ArticleText.words(in: draft.content).count }
 
     var body: some View {

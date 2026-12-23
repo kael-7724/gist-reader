@@ -4,7 +4,13 @@ struct WordBook: View {
     @Environment(Store.self) private var store
     let phrases: Bool
     @Binding var table: CardSession?
-    @State private var query = "", hidden = false, revealed: Set<Int> = [], open: Word?, chosen: Set<Int>?, asking = false, retranslating = false
+    @State private var query = ""
+    @State private var hidden = false
+    @State private var revealed: Set<Int> = []
+    @State private var open: Word?
+    @State private var chosen: Set<Int>?
+    @State private var asking = false
+    @State private var retranslating = false
     @State private var frames = Frames()
 
     private var book: [Word] { phrases ? store.phrases : store.singles }
@@ -15,7 +21,7 @@ struct WordBook: View {
         let shown = shown, cards = shown.filter(store.isCard)
         NavigationStack {
             ScrollView {
-                if let job = store.retranslation { VStack(alignment: .leading, spacing: 8) { ProgressView(value: Double(job.done), total: Double(max(1, job.total))).tint(Color.ink); Text("正在重新翻译 \(job.done) / \(job.total)").font(.system(size: 12)).foregroundStyle(Color.soft) }.padding(.horizontal, 20).padding(.bottom, 12) }
+                if let job = store.retranslation { progress(job.done, job.total) }
                 if !book.isEmpty {
                     HStack { Text(summary(cards)).font(.system(size: 13)).foregroundStyle(Color.soft).contentTransition(.numericText()); Spacer() }.padding(.horizontal, 20).padding(.bottom, 10)
                 }
@@ -34,6 +40,12 @@ struct WordBook: View {
         }
     }
 
+    private func progress(_ done: Int, _ total: Int) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ProgressView(value: Double(done), total: Double(max(1, total))).tint(Color.ink)
+            Text("正在重新翻译 \(done) / \(total)").font(.system(size: 12)).foregroundStyle(Color.soft)
+        }.padding(.horizontal, 20).padding(.bottom, 12)
+    }
     private func summary(_ cards: [Word]) -> String {
         let due = cards.filter { ($0.recall ?? 1) < Memory.target }.count
         return "\(book.count) 个" + (due > 0 ? " · \(due) 个该复习" : "")

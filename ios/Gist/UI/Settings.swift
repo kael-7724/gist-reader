@@ -30,7 +30,15 @@ extension View { func plain() -> some View { font(.system(size: 16)).foregroundS
 
 struct AISettings: View {
     @Environment(Store.self) private var store
-    @State private var provider = Provider.all[0], endpoint = "", model = "", key = "", thinking = false, models: [String] = [], busy = false, listing = false, message = ""
+    @State private var provider = Provider.all[0]
+    @State private var endpoint = ""
+    @State private var model = ""
+    @State private var key = ""
+    @State private var thinking = false
+    @State private var models: [String] = []
+    @State private var busy = false
+    @State private var listing = false
+    @State private var message = ""
     private var address: String { provider.id == "custom" ? endpoint.trimmingCharacters(in: .whitespaces) : provider.endpoint }
     private var needsKey: Bool { !store.ai.connected || store.ai.shared == true || address != store.ai.endpoint }
 
@@ -78,7 +86,10 @@ struct AISettings: View {
 
 struct MaimemoSettings: View {
     @Environment(Store.self) private var store
-    @State private var token = "", busy = false, message = "", leaving = false
+    @State private var token = ""
+    @State private var busy = false
+    @State private var message = ""
+    @State private var leaving = false
     var body: some View {
         Form {
             if store.maimemo {
@@ -97,7 +108,11 @@ struct MaimemoSettings: View {
 struct PasswordScreen: View {
     @Environment(Store.self) private var store
     @Environment(\.dismiss) private var dismiss
-    @State private var current = "", next = "", again = "", message = "", busy = false
+    @State private var current = ""
+    @State private var next = ""
+    @State private var again = ""
+    @State private var message = ""
+    @State private var busy = false
     var body: some View {
         Form {
             Section { SecureField("当前密码", text: $current).textContentType(.password); SecureField("新密码，至少 8 位", text: $next).textContentType(.newPassword); SecureField("再输一次", text: $again).textContentType(.newPassword) } footer: { Text(message).foregroundStyle(Color.alarm) }
@@ -113,7 +128,17 @@ struct PasswordScreen: View {
 
 struct AdminScreen: View {
     @Environment(Store.self) private var store
-    @State private var friends: [Friend] = [], shared: SharedKey?, name = "", key = "", message = "", keyMessage = "", ticket: (title: String, text: String)?, resetting: Friend?, removing: Friend?, busy = false, dropping = false
+    @State private var friends: [Friend] = []
+    @State private var shared: SharedKey?
+    @State private var name = ""
+    @State private var key = ""
+    @State private var message = ""
+    @State private var keyMessage = ""
+    @State private var ticket: (title: String, text: String)?
+    @State private var resetting: Friend?
+    @State private var removing: Friend?
+    @State private var busy = false
+    @State private var dropping = false
     private struct Order: Encodable { var action: String; var username: String? }
     private struct List_: Decodable { var users: [Friend] }
 

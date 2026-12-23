@@ -220,7 +220,8 @@ enum Position {
 struct ShortTitleChip: View {
     @Environment(Store.self) private var store
     let article: Article
-    @State private var editing = false, draft = ""
+    @State private var editing = false
+    @State private var draft = ""
     var body: some View {
         Button { draft = article.shortTitle ?? ""; editing = true } label: { Text((article.shortTitle ?? "").isEmpty ? "添加简称" : article.shortTitle!).font(.system(size: 12)).padding(.horizontal, 10).padding(.vertical, 3).overlay(Capsule().strokeBorder(Color.line)) }
             .buttonStyle(PressStyle())
