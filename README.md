@@ -33,6 +33,17 @@
 | `lib/kaoyan-vocab*.json` | 考研词表（标记用 / 覆盖率用，含真题出现次数） |
 | `self-host/` | 自建部署用的 Worker 入口：登录、多账号、管理页、MCP 连接器 |
 | `drizzle/` | D1 数据库迁移 |
+| `ios/` | iOS App（SwiftUI 原生，用 XcodeGen 生成工程） |
+
+## iOS App
+
+`ios/` 是用 SwiftUI 写的原生 App（iOS 17 以上，iOS 26 起用液态玻璃），和网站共用同一套接口和账号。推送后 GitHub Actions 会编译出未签名的 `Gist.ipa`，并在模拟器里连着真实的网站代码走一遍主要流程、逐页截图。
+
+```sh
+cd ios && xcodegen && open Gist.xcodeproj
+```
+
+想连自己部署的网站，改 `ios/Gist/Core/API.swift` 里的地址。
 
 ## 部署
 
