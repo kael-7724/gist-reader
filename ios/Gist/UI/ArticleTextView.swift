@@ -197,28 +197,34 @@ final class ArticleUIView: UITextView, UITextViewDelegate {
     }
 
     @objc private func tapped(_ gesture: UITapGestureRecognizer) {
-        trace("tap \(gesture.location(in: self)) selected \(selectedRange) length \(store.length)")
         if selectedRange.length > 0 { selectedRange = NSRange(location: 0, length: 0); return }
         let point = gesture.location(in: self)
-        guard store.length > 0 else { return }
-        let index = marks.characterIndex(for: point, in: textContainer, fractionOfDistanceBetweenInsertionPoints: nil)
-        guard index < store.length else { onIdleTap(); return }
-        if let paragraph = store.attribute(.chinese, at: index, effectiveRange: nil) as? Int {
+        guard store.length > 0, let line = row(at: point.y) else { onIdleTap(); return }
+        if let paragraph = store.attribute(.chinese, at: line.location, effectiveRange: nil) as? Int {
             if case .failed = page?.translations?[paragraph] { onRetry(paragraph) } else { onIdleTap() }
             return
         }
-        let text = store.string as NSString, line = text.paragraphRange(for: NSRange(location: index, length: 0)), body = text.substring(with: line)
-        guard let word = ArticleText.words(in: body).first(where: { NSLocationInRange(index - line.location, $0) }) else { onIdleTap(); return }
-        let range = NSRange(location: line.location + word.location, length: word.length)
-        trace("tap \(point) → \(text.substring(with: range)) \(marks.lines(of: range).map(\.rect))")
-        guard hit(range, point) else { onIdleTap(); return }
+        // Whole words of the paragraph, so one broken across two lines still counts as one.
+        let text = store.string as NSString, area = text.paragraphRange(for: line)
+        let words = ArticleText.words(in: text.substring(with: area)).map { NSRange(location: $0.location + area.location, length: $0.length) }.filter { NSIntersectionRange($0, line).length > 0 }
+        guard let range = words.first(where: { hit($0, point) }) else { trace("tap \(point) line \(line) \(words.prefix(3).map { marks.lines(of: $0).map(\.rect) })"); onIdleTap(); return }
         Haptic.tap(.soft, 0.7)
         pick(range)
     }
 
+    /// The characters on the line at height `y`, or on the nearest one.
+    private func row(at y: CGFloat) -> NSRange? {
+        var best: (distance: CGFloat, glyphs: NSRange)?
+        marks.enumerateLineFragments(forGlyphRange: NSRange(location: 0, length: marks.numberOfGlyphs)) { rect, _, _, glyphs, stop in
+            let distance = max(rect.minY - y, y - rect.maxY, 0)
+            if distance < best?.distance ?? 30 { best = (distance, glyphs) }
+            if rect.minY > y + 60 { stop.pointee = true }
+        }
+        return best.map { marks.characterRange(forGlyphRange: $0.glyphs, actualGlyphRange: nil) }
+    }
     private func hit(_ range: NSRange, _ point: CGPoint) -> Bool {
         if !capital.isHidden, range.location == 0, capital.frame.contains(point) { return true }
-        return marks.lines(of: range).contains { $0.rect.insetBy(dx: -5, dy: -9).contains(point) }
+        return marks.lines(of: range).contains { $0.rect.insetBy(dx: -3, dy: -9).contains(point) }
     }
 
     // A finished selection is looked up once the finger is off the glass and the handles have settled.

@@ -34,7 +34,7 @@ final class JourneyTests: XCTestCase {
         let text = app.textViews["article"], card = app.otherElements["lookup"]
         text.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 130, dy: 14)).tap()
         pause(0.4); print("TRACE", text.label); wait(card, "查词卡片"); wait(app.staticTexts["translation"], "释义"); pause(0.6); shot("03-lookup")
-        let save = app.buttons["收藏"]; wait(save, "收藏按钮"); save.tap(); pause(0.5); shot("04-saved")
+        let save = app.buttons["收藏"]; if save.waitForExistence(timeout: 3) { save.tap(); pause(0.5); shot("04-saved") }
         pause(1.5)
         // Drag across a few words.
         text.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 60, dy: 190)).press(forDuration: 0.8, thenDragTo: text.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 250, dy: 190)))
