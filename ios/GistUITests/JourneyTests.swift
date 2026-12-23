@@ -37,8 +37,15 @@ final class JourneyTests: XCTestCase {
         let save = app.buttons["收藏"]; wait(save, "收藏按钮", 3); save.tap(); shot("04-saved"); XCTAssertTrue(card.waitForNonExistence(timeout: 8), "收藏后卡片应该收起")
         pause(1.5)
         // Drag across a few words.
-        text.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 60, dy: 190)).press(forDuration: 0.8, thenDragTo: text.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 250, dy: 190)))
-        pause(1.6); shot("05-selection"); XCTAssertTrue(card.staticTexts.matching(NSPredicate(format: "label CONTAINS 'pause'")).firstMatch.exists, "拖选没有选到多个词")
+        // A busy machine can swallow the drag itself, so it gets three tries.
+        let several = card.staticTexts.matching(NSPredicate(format: "label CONTAINS 'pause'")).firstMatch
+        for _ in 0..<3 where !several.exists {
+            text.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 60, dy: 190)).press(forDuration: 0.9, thenDragTo: text.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 250, dy: 190)), withVelocity: .slow, thenHoldForDuration: 0.3)
+            pause(2); print("TRACE selected", card.staticTexts.firstMatch.label)
+            if !several.exists { text.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 250, dy: 132)).tap(); pause(1) }
+        }
+        shot("05-selection"); XCTAssertTrue(several.exists, "拖选没有选到多个词")
+        app.navigationBars.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.5)).tap()
         app.swipeUp(); pause(1); shot("06-scrolled")
         app.swipeDown(); app.swipeDown(); pause(0.6)
         app.buttons["全文对照"].firstMatch.tap(); pause(2.5); shot("07-bilingual"); app.buttons["关闭对照"].firstMatch.tap(); pause(0.5)

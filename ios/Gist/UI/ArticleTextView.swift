@@ -95,6 +95,7 @@ final class ArticleUIView: UITextView, UITextViewDelegate {
     private let tap = UITapGestureRecognizer()
     private var highlight = CALayer()
     private var pending: DispatchWorkItem?
+    private var settled = NSRange(location: 0, length: 0)
     private var last = (text: "", at: Date.distantPast)
     private var watching: NSKeyValueObservation?
     private weak var scroller: UIScrollView?
@@ -203,7 +204,7 @@ final class ArticleUIView: UITextView, UITextViewDelegate {
     }
 
     @objc private func tapped(_ gesture: UITapGestureRecognizer) {
-        if selectedRange.length > 0 { selectedRange = NSRange(location: 0, length: 0); return }
+        unselect()
         let point = gesture.location(in: self)
         guard store.length > 0, let line = row(at: point.y) else { onIdleTap(); return }
         if let paragraph = store.attribute(.chinese, at: line.location, effectiveRange: nil) as? Int {
@@ -244,8 +245,11 @@ final class ArticleUIView: UITextView, UITextViewDelegate {
         guard selectedRange.length > 0 else { return }
         let handling = (gestureRecognizers ?? []).contains { $0 !== tap && ($0.state == .began || $0.state == .changed) }
         if TouchSpy.isTouching || handling { textViewDidChangeSelection(self); return }
+        // The selection and its handles stay, so it can still be widened; every new range is looked up again.
         let range = whole(selectedRange)
-        selectedRange = NSRange(location: range.location, length: 0)
+        guard range != settled else { return }
+        settled = range
+        if range != selectedRange { selectedRange = range }
         pick(range)
     }
     func textView(_ textView: UITextView, editMenuForTextIn range: NSRange, suggestedActions: [UIMenuElement]) -> UIMenu? { UIMenu(children: []) }
@@ -270,12 +274,15 @@ final class ArticleUIView: UITextView, UITextViewDelegate {
         onPick(Pick(text: selected, kind: ArticleText.kind(of: selected), context: selected.count > context.count ? selected : context, range: raw))
     }
 
-    /// The looked-up words light up from left to right and stay lit while the card is open.
+    private func unselect() { settled = NSRange(location: 0, length: 0); if selectedRange.length > 0 { selectedRange = NSRange(location: 0, length: 0) } }
+
+    /// The looked-up words light up from left to right and stay lit while the card is open. A selection already shows itself.
     func light(_ range: NSRange?) {
+        if range == nil { unselect() }
         let old = highlight
         CATransaction.begin(); CATransaction.setAnimationDuration(0.35); CATransaction.setCompletionBlock { old.removeFromSuperlayer() }; old.opacity = 0; CATransaction.commit()
         highlight = CALayer(); layer.insertSublayer(highlight, at: 0)
-        guard let range, range.upperBound <= store.length else { return }
+        guard let range, range.upperBound <= store.length, selectedRange.length == 0 else { return }
         var delay = 0.0
         for (rect, _) in marks.lines(of: range) {
             let box = rect.insetBy(dx: -marks.unit * 0.1, dy: -1), bar = CALayer()
