@@ -173,7 +173,7 @@ final class ArticleUIView: UITextView, UITextViewDelegate {
     private func placeCapital(_ page: ArticlePage) {
         guard let first = page.paragraphs.first, let letter = first.first, letter.isLetter, first.count > 1, !ArticleText.isSubheading(first) else { capital.isHidden = true; textContainer.exclusionPaths = []; return }
         let font = Face.reading(page.style.face, page.style.size), step = max(font.lineHeight, page.style.size * page.style.lineHeight)
-        let probe = Face.serif(100, weight: 500), size = (step + font.capHeight) / (probe.capHeight / 100), big = Face.serif(size, weight: 500)
+        let probe = Face.headline(100), size = (step + font.capHeight) / (probe.capHeight / 100), big = Face.headline(size)
         capital.isHidden = false; capital.font = big; capital.text = String(letter); capital.textColor = Ink.text; capital.sizeToFit()
         capital.frame.origin = CGPoint(x: -size * 0.03, y: font.ascender + step - big.ascender)
         textContainer.exclusionPaths = [UIBezierPath(rect: CGRect(x: 0, y: 0, width: capital.bounds.width + page.style.size * 0.22, height: step * 1.6))]

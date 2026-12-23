@@ -39,7 +39,7 @@ struct CardTableScreen: View {
             }.foregroundStyle(Color.ink).opacity(score.playing || score.finished ? 1 : 0).animation(.easeOut(duration: 0.35), value: score.playing)
             if score.finished {
                 VStack(spacing: 26) {
-                    Text("全部过关").font(.serif(42))
+                    Text("全部过关").font(Font(Face.headline(42)))
                     HStack(spacing: 10) {
                         Button { link.table?.dealAgain() } label: { Text(session.pool.count > score.total ? "下一组" : "再来一次").frame(width: 100) }.buttonStyle(SolidButton()).frame(width: 130)
                         Button { link.table?.collect() } label: { Text("收起").font(.system(size: 16, weight: .semibold)).frame(width: 110, height: 50).overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.line)) }.buttonStyle(PressStyle())

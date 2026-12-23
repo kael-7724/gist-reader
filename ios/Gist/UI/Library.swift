@@ -153,7 +153,7 @@ struct AddArticle: View {
             TextField("标题", text: $draft.title, axis: .vertical).field()
             HStack(spacing: 8) { TextField("简称（留空自动起）", text: $draft.shortTitle).field(); TextField("出处", text: $draft.publisher).field() }
             HStack(spacing: 8) { TextField("日期 2026-12-01", text: $draft.date).keyboardType(.numbersAndPunctuation).field(); TextField("原文链接", text: $draft.url).keyboardType(.URL).textInputAutocapitalization(.never).field() }
-            TextField("正文，段落之间空一行", text: $draft.content, axis: .vertical).font(.serif(16, 400)).lineLimit(8...16).padding(14).overlay(RoundedRectangle(cornerRadius: 13, style: .continuous).strokeBorder(Color.line)).accessibilityIdentifier("content")
+            TextField("正文，段落之间空一行", text: $draft.content, axis: .vertical).font(Font(Face.headline(16, weight: 400))).lineLimit(8...16).padding(14).overlay(RoundedRectangle(cornerRadius: 13, style: .continuous).strokeBorder(Color.line)).accessibilityIdentifier("content")
             Button(action: create) { if busy { ProgressView().tint(Color.paper) } else { Text(words > 0 ? "开始阅读 · \(words.formatted()) 词" : "开始阅读") } }.buttonStyle(SolidButton()).disabled(busy || draft.title.trimmingCharacters(in: .whitespaces).isEmpty || words == 0)
         }.padding(.top, 8)
     }

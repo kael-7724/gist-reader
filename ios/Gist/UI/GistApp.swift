@@ -5,8 +5,8 @@ struct GistApp: App {
     @State private var store = Store()
     init() {
         let bar = UINavigationBar.appearance()
-        bar.largeTitleTextAttributes = [.font: Face.serif(34, weight: 500), .foregroundColor: Ink.text]
-        bar.titleTextAttributes = [.font: Face.serif(18, weight: 500), .foregroundColor: Ink.text]
+        bar.largeTitleTextAttributes = [.font: Face.headline(34), .foregroundColor: Ink.text]
+        bar.titleTextAttributes = [.font: Face.headline(18), .foregroundColor: Ink.text]
     }
     var body: some Scene { WindowGroup { Root().environment(store).tint(.ink) } }
 }

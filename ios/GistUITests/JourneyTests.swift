@@ -57,7 +57,7 @@ final class JourneyTests: XCTestCase {
         app.navigationBars.buttons["阅读设置"].tap(); pause(1); shot("08-style")
         app.buttons["黑夜"].tap(); pause(1.4); shot("08-style-dark"); app.buttons["跟随系统"].tap(); pause(1); closeSheet()
         app.navigationBars.buttons["文章库"].tap(); pause(1.2); shot("09-library")
-        app.navigationBars.buttons["添加文章"].tap(); pause(1.2); shot("10-add"); closeSheet()
+        app.navigationBars.buttons["添加文章"].tap(); pause(1.2); shot("10-add"); app.buttons["粘贴正文"].firstMatch.tap(); pause(1.2); shot("10-add-text"); closeSheet()
         app.navigationBars.buttons["今日精选"].tap(); pause(1.8); shot("11-picks")
         app.buttons["加入文章库"].firstMatch.tap(); wait(app.buttons["阅读"].firstMatch, "精选加入文章库"); closeSheet()
 
@@ -65,18 +65,20 @@ final class JourneyTests: XCTestCase {
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'complaint'")).firstMatch.tap(); pause(1.2); shot("13-word"); closeSheet()
         app.navigationBars.buttons["隐藏释义"].tap(); pause(0.7); shot("14-hidden"); app.navigationBars.buttons["显示释义"].tap(); pause(0.5)
         cards(prefix: "15-cards"); 
-        tab("词组"); shot("20-phrases"); cards(prefix: "21-phrase-cards")
-        tab("句子"); shot("26-sentences")
+        tab("词组"); shot("20-phrases"); cards(prefix: "21-phrase-cards", finish: true); app.swipeUp(); pause(1); shot("22-phrases-scrolled"); app.swipeDown(); pause(1)
+        app.navigationBars.buttons["更多"].tap(); pause(1); app.buttons["批量删除"].firstMatch.tap(); pause(1); shot("23-choosing"); app.navigationBars.buttons["取消"].tap(); pause(1)
+        tab("句子"); shot("26-sentences"); app.swipeUp(); pause(1); shot("26-sentences-scrolled")
         tab("统计"); pause(2); shot("27-stats"); app.swipeUp(); pause(1); shot("28-stats"); app.swipeUp(); pause(1); shot("29-stats"); app.swipeUp(); pause(1); shot("30-stats"); app.swipeUp(); pause(1); shot("31-stats")
         XCTAssertTrue(app.staticTexts["词组翻卡"].exists || app.staticTexts["最常忘的词组"].exists || app.staticTexts["每日记录"].exists)
         app.navigationBars.buttons["设置"].tap(); pause(1.2); shot("32-settings")
+        for (i, name) in ["AI 模型", "墨墨背单词", "修改密码"].enumerated() { app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch.tap(); pause(1.3); shot("32-settings-\(i + 1)"); app.navigationBars.buttons.firstMatch.tap(); pause(1) }
         app.buttons["账号管理"].firstMatch.tap(); pause(1.6)
         let field = app.textFields["用户名"]; if field.waitForExistence(timeout: 4) { field.tap(); field.typeText("lin-\(Int.random(in: 1000...9999))"); app.buttons["创建"].tap(); pause(2) }
         shot("33-admin")
     }
 
     /// Lays out the cards, remembers one, forgets one, blows on the table and tidies up.
-    private func cards(prefix: String) {
+    private func cards(prefix: String, finish: Bool = false) {
         app.navigationBars.buttons["翻卡"].tap(); pause(0.45); shot("\(prefix)-a-wave"); pause(0.9); shot("\(prefix)-b-wind"); pause(3); shot("\(prefix)-c-table")
         let score = app.otherElements["score"].firstMatch, deck = app.buttons.matching(identifier: "card")
         wait(deck.firstMatch, "牌"); let middle = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.49)), edge = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9))
@@ -84,6 +86,11 @@ final class JourneyTests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["score"].label.contains("已过关 1"), "过关数不对：\(score.exists ? score.label : "没有计数")")
         deck.element(boundBy: 0).tap(); pause(1); middle.tap(); pause(0.7); edge.tap(); pause(1.2)
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 1.4); shot("\(prefix)-f-blown")
+        if finish {
+            for _ in 0..<16 where !app.staticTexts["全部过关"].exists && deck.firstMatch.exists { deck.element(boundBy: 0).tap(); pause(0.9); middle.tap(); pause(0.7); middle.tap(); pause(1.1) }
+            wait(app.staticTexts["全部过关"], "全部过关", 5); pause(1); shot("\(prefix)-g-finished")
+            app.buttons["收起"].allElementsBoundByIndex.last?.tap(); pause(2.2); return
+        }
         app.buttons["收起"].firstMatch.tap(); pause(2.2)
     }
 

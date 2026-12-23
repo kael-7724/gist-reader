@@ -27,10 +27,14 @@ enum ReadingFace: String, CaseIterable, Identifiable, Codable {
 
 enum Face {
     /// Newsreader for English with its optical size set, Noto Serif SC behind it for Chinese.
-    static func serif(_ size: CGFloat, weight: CGFloat = 400) -> UIFont {
+    static func serif(_ size: CGFloat, weight: CGFloat = 400) -> UIFont { make("Newsreader16pt-Regular", size, weight) }
+    /// The same letters in a line box tall enough for Chinese. System labels and text fields cut off whatever sticks out of the line,
+    /// and Newsreader's own line stops below the top of a Chinese character. Weights 400 to 500.
+    static func headline(_ size: CGFloat, weight: CGFloat = 500) -> UIFont { make("GistHeadline-Regular", size, weight) }
+    private static func make(_ name: String, _ size: CGFloat, _ weight: CGFloat) -> UIFont {
         let axes: [Int: CGFloat] = [0x77676874: weight, 0x6F70737A: min(72, max(6, size))] // wght, opsz
         let descriptor = UIFontDescriptor(fontAttributes: [
-            .name: "Newsreader16pt-Regular",
+            .name: name,
             UIFontDescriptor.AttributeName(rawValue: kCTFontVariationAttribute as String): axes,
             .cascadeList: [UIFontDescriptor(fontAttributes: [.name: "NotoSerifSC-Medium"])],
         ])
