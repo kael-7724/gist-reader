@@ -168,7 +168,8 @@ final class CardTableView: UIView {
     private var jobs: [Int: Job] = [:], nextJob = 0, clock: CADisplayLink?, now = 0.0
     private static let linear: (CGFloat) -> CGFloat = { $0 }, easeOut: (CGFloat) -> CGFloat = { 1 - pow(1 - $0, 3) }, easeIn: (CGFloat) -> CGFloat = { $0 * $0 }, both: (CGFloat) -> CGFloat = { $0 < 0.5 ? 4 * $0 * $0 * $0 : 1 - pow(-2 * $0 + 2, 3) / 2 }, glide: (CGFloat) -> CGFloat = { 1 - pow(1 - $0, 4) }
 
-    private func tween(_ length: Double, delay: Double = 0, _ ease: @escaping (CGFloat) -> CGFloat = CardTableView.easeOut, _ step: @escaping (CGFloat) -> Void, done: @escaping () -> Void = {}) {
+    private func tween(_ length: Double, delay: Double = 0, _ step: @escaping (CGFloat) -> Void, done: @escaping () -> Void = {}) { tween(length, delay: delay, Self.easeOut, step, done: done) }
+    private func tween(_ length: Double, delay: Double = 0, _ ease: @escaping (CGFloat) -> CGFloat, _ step: @escaping (CGFloat) -> Void, done: @escaping () -> Void = {}) {
         jobs[nextJob] = Job(delay: now + (still ? 0 : delay), length: still ? 0.001 : length, ease: ease, step: step, done: done); nextJob += 1
     }
     @objc private func tick(_ link: CADisplayLink) {
@@ -401,7 +402,7 @@ final class CardTableView: UIView {
     /// Holding the bare table blows outward from the finger; cards slide, spin and settle by friction.
     private func breeze(_ dt: CGFloat) {
         let radius: CGFloat = bounds.width < 640 ? 175 : 260
-        if let wind, now - gust > 0.085 { gust = now; Haptic.tap(.soft, 0.28 + 0.12 * CGFloat(sin(now * 5))) }
+        if wind != nil, now - gust > 0.085 { gust = now; Haptic.tap(.soft, 0.28 + 0.12 * CGFloat(sin(now * 5))) }
         for token in tokens where !token.gone && !token.frozen && held?.token !== token {
             var v = token.speed
             if let wind {
