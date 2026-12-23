@@ -327,7 +327,7 @@ final class CardTableView: UIView {
         if liftedChinese { onReview(token.word.id, .again); Haptic.tap(.rigid, 0.7) } else { Haptic.tap(.light) }
         tween(0.3, { [veil] in veil.alpha = 1 - $0 }); flip(token, to: .back)
         token.accessibilityLabel = "牌"; accessibilityElements = tokens.filter { !$0.gone }
-        move(token, to: token.home, 0.54) { [weak self] in self?.busy = false; token.frozen = false; token.layer.zPosition = self?.nextLevel() ?? 100 }
+        move(token, to: token.home, 0.54, done: { [weak self] in self?.busy = false; token.frozen = false; token.layer.zPosition = self?.nextLevel() ?? 100 })
     }
     private var level: CGFloat = 100
     private func nextLevel() -> CGFloat { level = min(8000, level + 1); return level }

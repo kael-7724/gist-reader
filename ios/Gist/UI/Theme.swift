@@ -178,8 +178,8 @@ final class TouchSpy: UIGestureRecognizer, UIGestureRecognizerDelegate {
     @MainActor static var isTouching = false
     @MainActor static var last = CGPoint.zero
     @MainActor static var lastActivity = Date.now
-    @MainActor static func install(on window: UIWindow? = Appearance.window) {
-        guard let window, !(window.gestureRecognizers ?? []).contains(where: { $0 is TouchSpy }) else { return }
+    @MainActor static func install(on given: UIWindow? = nil) {
+        guard let window = given ?? Appearance.window, !(window.gestureRecognizers ?? []).contains(where: { $0 is TouchSpy }) else { return }
         let spy = TouchSpy(target: nil, action: nil); spy.cancelsTouchesInView = false; spy.delaysTouchesEnded = false; spy.delegate = spy
         window.addGestureRecognizer(spy)
     }
