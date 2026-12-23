@@ -108,8 +108,10 @@ struct BigNumber: View {
 private func daysAxis(_ days: [String], today: String) -> some AxisContent {
     AxisMarks(values: days.enumerated().filter { $0.offset % 7 == 1 }.map(\.element)) { mark in AxisValueLabel { if let day = mark.as(String.self) { Text(Stamp.day(day, today: today).replacingOccurrences(of: "月", with: "/").replacingOccurrences(of: "日", with: "")).font(.system(size: 11)).foregroundStyle(Color.soft) } } }
 }
-private var quietGrid: some AxisContent {
-    AxisMarks(position: .leading, values: .automatic(desiredCount: 3)) { mark in
+/// A round top for the scale, so the tallest bar nearly fills the chart.
+private func ceiling(_ value: Double) -> Double { [4, 10, 20, 30, 40, 60, 80, 100, 120, 160, 200, 240, 300].first { value <= $0 } ?? (value / 60).rounded(.up) * 60 }
+private func quietGrid(_ top: Double) -> some AxisContent {
+    AxisMarks(position: .leading, values: [0, top / 2, top]) { mark in
         AxisGridLine(stroke: StrokeStyle(lineWidth: 1, dash: [3, 4])).foregroundStyle(Color.line)
         AxisValueLabel { if let n = mark.as(Double.self), n == n.rounded() { Text("\(Int(n))").font(.system(size: 11)).foregroundStyle(Color.soft) } }
     }
@@ -118,6 +120,7 @@ private var quietGrid: some AxisContent {
 struct ReadingChart: View {
     var stats: Stats
     @State private var picked: String?
+    private var top: Double { ceiling(Double(stats.days.map(\.seconds).max() ?? 0) / 60) }
     private var day: Stats.Day? { stats.days.first { $0.day == picked } }
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -126,7 +129,7 @@ struct ReadingChart: View {
                 BarMark(x: .value("日期", day.day), y: .value("分钟", Double(day.seconds) / 60), width: .ratio(0.72)).cornerRadius(3)
                     .foregroundStyle(day.day == stats.today || day.day == picked ? Color.ink : Color.bar.opacity(picked == nil ? 0.85 : 0.35))
             }
-            .chartXSelection(value: $picked).chartXAxis { daysAxis(stats.days.map(\.day), today: stats.today) }.chartYAxis { quietGrid }.frame(height: 170)
+            .chartXSelection(value: $picked).chartXAxis { daysAxis(stats.days.map(\.day), today: stats.today) }.chartYScale(domain: 0...top).chartYAxis { quietGrid(top) }.frame(height: 170)
         }.foregroundStyle(Color.ink).panel()
     }
 }
@@ -134,6 +137,7 @@ struct ReadingChart: View {
 struct ReviewPanel: View {
     var title: String, review: Review, today: String, phrases: Bool
     @State private var picked: String?
+    private var top: Double { ceiling(Double(review.days.map { $0.good + $0.again }.max() ?? 0)) }
     private var day: Review.Day? { review.days.first { $0.day == picked } }
     private var stages: [(String, Int, Double)] { [("没翻过", review.memory.fresh, 0.16), ("学习中", review.memory.learning, 0.38), ("熟悉", review.memory.familiar, 0.62), ("已掌握", review.memory.mastered, 1)] }
 
@@ -162,7 +166,7 @@ struct ReviewPanel: View {
                         Chart(review.days) { day in
                             BarMark(x: .value("日期", day.day), y: .value("记得", day.good), width: .ratio(0.72)).foregroundStyle(Color.bar)
                             BarMark(x: .value("日期", day.day), y: .value("忘了", day.again), width: .ratio(0.72)).foregroundStyle(Color.ink.opacity(0.28))
-                        }.chartXSelection(value: $picked).chartXAxis { daysAxis(review.days.map(\.day), today: today) }.chartYAxis { quietGrid }.frame(height: 140)
+                        }.chartXSelection(value: $picked).chartXAxis { daysAxis(review.days.map(\.day), today: today) }.chartYScale(domain: 0...top).chartYAxis { quietGrid(top) }.frame(height: 140)
                     }
                 }
                 if !review.hardest.isEmpty {

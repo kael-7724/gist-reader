@@ -48,7 +48,7 @@ struct ReaderScreen: View {
                 ToolbarItem(placement: .topBarLeading) { Button { store.sheet = .library } label: { Image(systemName: "square.stack.3d.up") }.accessibilityLabel("文章库") }
                 ToolbarItemGroup(placement: .topBarTrailing) {
                     Button { store.sheet = .picks } label: { Image(systemName: "newspaper") }.accessibilityLabel("今日精选")
-                    Button { withAnimation(.snappy) { markMode.toggle() }; Haptic.tap(); close(); store.say(markMode ? "标记模式：点一下就收藏" : "查词模式") } label: { Image(systemName: markMode ? "highlighter" : "character.magnify").contentTransition(.symbolEffect(.replace)) }.accessibilityLabel(markMode ? "标记模式" : "查词模式")
+                    Button { withAnimation(.snappy) { markMode.toggle() }; Haptic.tap(); close(); store.say(markMode ? "标记模式：点一下就收藏" : "查词模式") } label: { Image(systemName: markMode ? "highlighter" : "text.magnifyingglass").contentTransition(.symbolEffect(.replace)) }.accessibilityLabel(markMode ? "标记模式" : "查词模式")
                     Button { showStyle = true } label: { Image(systemName: "textformat.size") }.accessibilityLabel("阅读设置")
                 }
             }

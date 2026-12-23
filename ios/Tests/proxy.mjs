@@ -12,6 +12,7 @@ http.createServer((request, response) => {
   const chunks = [];
   request.on("data", (chunk) => chunks.push(chunk)).on("end", () => {
     const body = Buffer.concat(chunks), path = request.url.split("?")[0];
+    if (request.method === "GET" && path === "/api/ai/connection") { response.writeHead(200, { "content-type": "application/json" }); response.end('{"connected":true,"endpoint":"https://api.deepseek.com/chat/completions","model":"deepseek-flash","thinkingMode":"disabled"}'); return; }
     if (request.method === "POST" && canned[path]) {
       setTimeout(() => { response.writeHead(200, { "content-type": "application/json" }); response.end(JSON.stringify(canned[path](JSON.parse(body)))); }, 350);
       return;

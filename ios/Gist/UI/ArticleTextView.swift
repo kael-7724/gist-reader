@@ -74,7 +74,12 @@ private final class MarkLayout: NSLayoutManager {
     }
 }
 
-final class ArticleUIView: UITextView, UITextViewDelegate, UIGestureRecognizerDelegate {
+/// A text view refuses taps it does not know when it is asked itself, so the word tap answers to this instead.
+private final class TapRule: NSObject, UIGestureRecognizerDelegate {
+    func gestureRecognizer(_ a: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith b: UIGestureRecognizer) -> Bool { true }
+}
+
+final class ArticleUIView: UITextView, UITextViewDelegate {
     struct Pick: Equatable { var text: String, kind: SelectionKind, context: String, range: NSRange }
     var onPick: (Pick) -> Void = { _ in }
     var onIdleTap: () -> Void = {}
@@ -86,6 +91,7 @@ final class ArticleUIView: UITextView, UITextViewDelegate, UIGestureRecognizerDe
     private let store = NSTextStorage()
     private(set) var page: ArticlePage?
     private let capital = UILabel()
+    private let tapRule = TapRule()
     private var highlight = CALayer()
     private var pending: DispatchWorkItem?
     private var last = (text: "", at: Date.distantPast)
@@ -103,7 +109,7 @@ final class ArticleUIView: UITextView, UITextViewDelegate, UIGestureRecognizerDe
         tintColor = Ink.text; clipsToBounds = false; accessibilityIdentifier = "article"
         capital.isUserInteractionEnabled = false; capital.isAccessibilityElement = false; addSubview(capital)
         layer.insertSublayer(highlight, at: 0)
-        let tap = UITapGestureRecognizer(target: self, action: #selector(tapped)); tap.delegate = self; addGestureRecognizer(tap)
+        let tap = UITapGestureRecognizer(target: self, action: #selector(tapped)); tap.delegate = tapRule; addGestureRecognizer(tap)
         setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
     }
     required init?(coder: NSCoder) { fatalError() }
@@ -203,8 +209,6 @@ final class ArticleUIView: UITextView, UITextViewDelegate, UIGestureRecognizerDe
         if !capital.isHidden, range.location == 0, capital.frame.contains(point) { return true }
         return marks.lines(of: range).contains { $0.rect.insetBy(dx: -5, dy: -9).contains(point) }
     }
-
-    func gestureRecognizer(_ a: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith b: UIGestureRecognizer) -> Bool { true }
 
     // A finished selection is looked up once the finger is off the glass and the handles have settled.
     func textViewDidChangeSelection(_ textView: UITextView) {
