@@ -377,7 +377,7 @@ private fun Question(store: Store) {
 private fun Toasts(store: Store) {
     val room = LocalRoom.current; val toast = store.toast; var last by remember { mutableStateOf(toast) }; if (toast != null) last = toast
     LaunchedEffect(toast) { if (toast != null) { delay(if (toast.undo == null) 2300 else 3400); if (store.toast === toast) store.toast = null } }
-    Box(Modifier.fillMaxSize().padding(top = room.top + 10.dp, start = 24.dp, end = 24.dp), Alignment.TopCenter) {
+    Box(Modifier.fillMaxSize().padding(top = room.top + if (room.wide) 10.dp else 64.dp, start = 24.dp, end = 24.dp), Alignment.TopCenter) {
         AnimatedVisibility(toast != null, enter = slideInVertically(spring(0.7f, 500f)) { -it * 2 } + fadeIn(), exit = slideOutVertically(tween(200)) { -it } + fadeOut(tween(200))) {
             val now = last ?: return@AnimatedVisibility
             Row(Modifier.floating(RoundedCornerShape(24.dp)).padding(horizontal = 17.dp, vertical = 12.dp).testTag("toast"), Arrangement.spacedBy(9.dp), Alignment.CenterVertically) {

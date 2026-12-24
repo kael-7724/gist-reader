@@ -216,6 +216,6 @@ fun Modifier.panel(padding: Dp = 18.dp) = composed { fillMaxWidth().border(1.dp,
 @Composable fun Tag(text: String, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) = Txt(text, (if (onClick != null) modifier.press(onClick = onClick) else modifier).border(1.dp, Ink.line, CircleShape).padding(horizontal = 10.dp, vertical = 3.dp), size = 12f, lines = 1)
 
 /** Content slides under the buttons at the top and fades out there. */
-@Composable fun BoxScope.TopFade(height: Dp) { val paper = Ink.paper; Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(height).background(Brush.verticalGradient(0f to paper, 0.62f to paper.copy(alpha = 0.92f), 1f to paper.copy(alpha = 0f)))) }
+@Composable fun BoxScope.TopFade(height: Dp) { val paper = Ink.paper; Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(height).background(Brush.verticalGradient(0f to paper, 0.74f to paper.copy(alpha = 0.97f), 1f to paper.copy(alpha = 0f)))) }
 @Composable fun px(dp: Dp) = with(LocalDensity.current) { dp.toPx() }
 @Composable fun Stack(gap: Dp = 12.dp, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) = Column(modifier, Arrangement.spacedBy(gap), content = content)

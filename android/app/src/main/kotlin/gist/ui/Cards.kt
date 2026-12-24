@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
@@ -269,7 +270,7 @@ fun CardTableScreen(store: Store, session: CardSession, onClose: () -> Unit) {
     val fade by animateFloatAsState(if (fading) 0f else 1f, tween(230), finishedListener = { if (fading) onClose() }, label = "fade")
     BoxWithConstraints(Modifier.fillMaxSize().graphicsLayer { alpha = fade }.background(Ink.paper)) {
         val table = remember { Table(session, maxWidth.value, maxHeight.value, room.top.value + 62, if (room.wide) room.bottom.value else room.bottom.value - 74, density, Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f, store::review) { fading = true } }
-        LaunchedEffect(table) { table.open(); var last = withFrameNanos { it }; while (true) withFrameNanos { table.tick(((it - last) / 1e9f).coerceIn(0.001f, 0.034f)); last = it } }
+        LaunchedEffect(table) { table.open(); var last = withFrameNanos { it }; while (true) withFrameNanos { table.tick(((it - last) / 1e9f).coerceIn(0.001f, 0.05f)); last = it } }
         BackHandler { table.collect() }
         Canvas(Modifier.fillMaxSize().testTag("table").pointerInput(table) { awaitEachGesture {
             val down = awaitFirstDown(); table.down(down.position / density)
@@ -303,6 +304,8 @@ fun CardTableScreen(store: Store, session: CardSession, onClose: () -> Unit) {
 private fun Card(token: Token, density: Float, table: Table) {
     if (token.gone) return
     val shape = RoundedCornerShape(R.dp)
+    // Height, corner and outline in the card's own scale. They stay the same while a card only moves, so moving it draws nothing anew.
+    val form by remember(token) { derivedStateOf { val p = token.pose; Triple((p.h / p.s * 4).roundToInt() / 4f, (p.radius / p.s * 4).roundToInt() / 4f, (0.8f / p.s.coerceAtLeast(0.2f) * 5).roundToInt() / 5f) } }
     Box(Modifier.zIndex(token.level).size(W.dp, H.dp).graphicsLayer { val p = token.pose; translationX = (p.x - W / 2) * density; translationY = (p.y - H / 2) * density; rotationZ = p.r; scaleX = p.s; scaleY = p.s; alpha = p.alpha }
         .then(if (token.level > 0) Modifier.clearAndSetSemantics { contentDescription = token.label; onClick { table.tap(token); true } } else Modifier), Alignment.Center) {
         // A tile of the wall is not the shape of a card; the shadow only shows once it is.
@@ -310,8 +313,8 @@ private fun Card(token: Token, density: Float, table: Table) {
         when (token.side) {
             Side.wall -> token.frame?.let { f -> Box(Modifier.requiredSize(f.width.dp, f.height.dp).graphicsLayer { val s = 1 / token.pose.s; scaleX = s; scaleY = s; rotationY = token.angle; cameraDistance = 9f * density }) { WordTile(token.word, false, false, Modifier.fillMaxSize()) } }
             else -> Box(Modifier.fillMaxSize().graphicsLayer { rotationY = token.angle; cameraDistance = 9f * density }.drawBehind {
-                val p = token.pose; val h = p.h / p.s * density; val r = CornerRadius(p.radius / p.s * density); val y = (size.height - h) / 2
-                drawRoundRect(Ink.card, Offset(0f, y), Size(size.width, h), r); drawRoundRect(Ink.cardEdge, Offset(0f, y), Size(size.width, h), r, Stroke(0.8f * density / p.s.coerceAtLeast(0.2f)))
+                val (high, round, edge) = form; val h = high * density; val r = CornerRadius(round * density); val y = (size.height - h) / 2
+                drawRoundRect(Ink.card, Offset(0f, y), Size(size.width, h), r); drawRoundRect(Ink.cardEdge, Offset(0f, y), Size(size.width, h), r, Stroke(edge * density))
             }, Alignment.Center) { if (token.side == Side.front) Front(token) }
         }
     }

@@ -7,5 +7,6 @@ adb shell am instrument -w fun.kkpcenluv.gist.test/androidx.test.runner.AndroidJ
 adb uninstall fun.kkpcenluv.gist; adb install -r -t app/build/outputs/apk/trial/app-trial.apk; adb install -r -t journey/build/outputs/apk/trial/journey-trial.apk
 adb shell am instrument -w gist.journey/androidx.test.runner.AndroidJUnitRunner | tee journey.log
 adb pull /sdcard/Android/data/gist.journey/files/shots . >/dev/null || adb shell "run-as gist.journey ls files"
+adb pull /sdcard/reveal.mp4 shots/ >/dev/null
 adb logcat -d > logcat.log; grep -E "FATAL EXCEPTION|PDF →|JOURNEY|ANR in" -A12 logcat.log | head -80
 grep -q "^OK (4" importer.log && grep -q "^OK (3" journey.log

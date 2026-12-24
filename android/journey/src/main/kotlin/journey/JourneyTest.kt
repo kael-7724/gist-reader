@@ -80,7 +80,7 @@ class JourneyTest {
         find(By.text("全文对照"), "全文对照").click(); pause(3500); shot("07-bilingual"); find(By.text("关闭对照"), "关闭对照").click(); pause(700)
         // 标记模式: one tap files the word without showing its meaning.
         tap("查词模式", 2700); at("When you pause", 27, 17).let { device.click(it.x, it.y) }; pause(700); shot("07-marked"); assertFalse("标记模式不该显示释义", has(By.res("translation"))); pause(2500); tap("标记模式", 2600)
-        tap("阅读设置"); shot("08-style"); tap("黑夜", 250); shot("08-style-reveal"); pause(1200); shot("08-style-dark"); tap("跟随系统", 1200); device.pressBack(); pause(700)
+        tap("阅读设置"); shot("08-style"); val film = kit.uiAutomation.executeShellCommand("screenrecord --time-limit 5 --bit-rate 8000000 /sdcard/reveal.mp4"); pause(1200); tap("黑夜", 4500); film.close(); shot("08-style-dark"); tap("跟随系统", 1200); device.pressBack(); pause(700)
         tap("文章库"); shot("09-library"); tap("添加文章"); find(By.text("粘贴正文"), "粘贴正文").click(); pause(900)
         type("标题", "A Pasted Story"); shot("10-add-typing"); hideKeyboard(); type(By.res("content"), "The clever fox jumped over a remarkably lazy dog.\n\nNobody argued about it afterwards."); shot("10-add")
         hideKeyboard(); if (!has(By.descStartsWith("开始阅读"))) device.swipe(device.displayWidth / 2, device.displayHeight * 2 / 3, device.displayWidth / 2, device.displayHeight / 4, 20); find(By.descStartsWith("开始阅读"), "开始阅读").click(); paragraph("Nobody argued"); pause(1500); shot("10-added")
@@ -99,19 +99,25 @@ class JourneyTest {
     /** Lays out the cards, remembers one, forgets one, blows on the table and tidies up. */
     private fun cards(name: String, finish: Boolean) {
         val w = device.displayWidth; val h = device.displayHeight; val middle = { device.click(w / 2, h / 2) }
-        tap("翻卡", 250); shot("$name-a-wave"); pause(700); shot("$name-b-wind"); find(By.res("score"), "过关数", 9000); pause(500); shot("$name-c-table")
-        val flip = { button("牌").click(); pause(950) }
-        flip(); shot("$name-d-english"); middle(); pause(800); shot("$name-e-chinese"); middle(); assertTrue("过关数不对", until(5000) { device.hasObject(By.descStartsWith("已过关 1，")) })
-        flip(); middle(); pause(700); device.click(w / 2, h - (70 * density).toInt()); pause(1100)
-        stroke(Point(w / 2, h / 2), Point(w / 2 + 2, h / 2), 1200); pause(300); shot("$name-f-blown"); pause(900)
-        if (has(By.descStartsWith("已过关 1，")) && !has(By.desc("牌"))) { device.click(w / 2, h - (70 * density).toInt()); pause(900) } // The hold landed on a card and opened it.
-        if (finish) { var turns = 0; while (!has(By.text("全部过关")) && turns++ < 24) { flip(); middle(); pause(700); middle(); pause(950) }; find(By.text("全部过关"), "全部过关", 4000); pause(700); shot("$name-g-finished") }
-        tap("收起", 2600); assertFalse("没有回到单词墙", has(By.res("table")))
+        tap("翻卡", 250); shot("$name-a-wave"); pause(700); shot("$name-b-wind"); find(By.res("score"), "过关数", 40_000); pause(500); shot("$name-c-table")
+        // The emulator draws a tablet slowly, so every touch waits for the table to be ready for it.
+        fun press(what: String, done: BySelector, touch: () -> Unit) { repeat(8) { touch(); if (until(1800) { device.hasObject(done) }) return }; shot("missing-$what"); throw AssertionError("翻卡没有反应：$what") }
+        val flip = { press("翻开", By.text("再点看中文")) { device.findObject(By.desc("牌"))?.click() }; pause(700) }
+        val chinese = { press("看中文", By.textStartsWith("认识，再点一下")) { middle() }; pause(700) }
+        fun passed() = device.findObject(By.descStartsWith("已过关"))?.contentDescription?.substringAfter("已过关 ")?.substringBefore("，")?.toIntOrNull() ?: 0
+        fun pass() { val before = passed(); repeat(8) { middle(); if (until(2500) { passed() > before || device.hasObject(By.text("全部过关")) }) { pause(500); return } }; shot("missing-过关"); throw AssertionError("过关数没有增加") }
+        flip(); shot("$name-d-english"); chinese(); shot("$name-e-chinese"); pass()
+        flip(); chinese(); press("放回去", By.desc("牌")) { device.click(w / 2, h - (90 * density).toInt()) }; pause(1500)
+        stroke(Point(w / 2, h / 2), Point(w / 2 + 2, h / 2), 1200); pause(300); shot("$name-f-blown"); pause(1500)
+        if (!has(By.desc("牌"))) { device.click(w / 2, h - (90 * density).toInt()); pause(1500) } // The hold landed on a card and opened it.
+        if (finish) { var turns = 0; while (!has(By.text("全部过关")) && turns++ < 24) { flip(); chinese(); pass() }; find(By.text("全部过关"), "全部过关", 4000); pause(700); shot("$name-g-finished") }
+        var tries = 0; while (has(By.res("table")) && tries++ < 6) { device.findObject(By.desc("收起"))?.click() ?: device.findObject(By.text("收起"))?.click(); until(7000) { !device.hasObject(By.res("table")) } }
+        assertFalse("没有回到单词墙", has(By.res("table"))); pause(600)
     }
 
     @Test fun b_restart() {
         device.executeShellCommand("am force-stop $APP"); device.executeShellCommand("cmd uimode night yes"); pause(700); launch()
-        find(By.res("article"), "登录状态没有保留", 25_000); pause(2500); shot("40-dark-reader"); tap("单词", 1500); shot("41-dark-words"); tap("翻卡", 6500); shot("42-dark-table"); button("牌").click(); pause(1100); shot("43-dark-card"); device.pressBack(); pause(500)
+        find(By.res("article"), "登录状态没有保留", 25_000); pause(2500); shot("40-dark-reader"); tap("单词", 1500); shot("41-dark-words"); tap("翻卡", 1000); find(By.res("score"), "过关数", 40_000); pause(500); shot("42-dark-table"); button("牌").click(); pause(1500); shot("43-dark-card"); device.pressBack(); pause(500)
         device.executeShellCommand("am force-stop $APP"); device.executeShellCommand("svc wifi disable"); device.executeShellCommand("svc data disable"); pause(1500); launch()
         find(By.res("article"), "没有网络时打不开", 25_000); pause(1500); shot("45-offline"); device.executeShellCommand("svc wifi enable"); device.executeShellCommand("svc data enable"); device.executeShellCommand("cmd uimode night no"); pause(3000)
     }
