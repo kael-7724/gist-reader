@@ -1,0 +1,77 @@
+package gist.core
+
+import android.content.SharedPreferences
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.serialization.Serializable
+import okhttp3.Call
+import okhttp3.Callback
+import okhttp3.Cookie
+import okhttp3.CookieJar
+import okhttp3.FormBody
+import okhttp3.HttpUrl
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.Response
+import java.io.IOException
+import java.io.InterruptedIOException
+import java.util.concurrent.TimeUnit
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
+
+class ApiError(override val message: String, val status: Int = 0) : Exception(message) {
+    val isOffline get() = status == 0
+    /** The server says the account needs a model or a key before it can translate. */
+    val needsAI get() = listOf("API Key", "连接 AI", "余额", "模型").any { it in message }
+}
+
+/** Talks to the same endpoints as the website. The session is the site's own year-long cookie. */
+class Api(private val prefs: SharedPreferences, var base: String) {
+    var onSignedOut: () -> Unit = {}
+    val hasSession get() = prefs.getString("session", null) != null
+    fun forget() { prefs.edit().remove("session").apply() }
+
+    private val jar = object : CookieJar {
+        override fun loadForRequest(url: HttpUrl) = prefs.getString("session", null)?.takeIf { url.toString().startsWith(base) }?.let { listOf(Cookie.Builder().name(NAME).value(it).domain(url.host).build()) } ?: emptyList()
+        override fun saveFromResponse(url: HttpUrl, cookies: List<Cookie>) { cookies.firstOrNull { it.name == NAME }?.let { if (it.value.isEmpty() || it.expiresAt < System.currentTimeMillis()) forget() else prefs.edit().putString("session", it.value).apply() } }
+    }
+    // Sign-in answers with a redirect; the status alone says whether it worked, so it is never followed.
+    private val client = OkHttpClient.Builder().cookieJar(jar).followRedirects(false).connectTimeout(15, TimeUnit.SECONDS).readTimeout(60, TimeUnit.SECONDS).build()
+
+    private suspend fun send(request: Request): Pair<String, Int> = suspendCancellableCoroutine { wait ->
+        val call = client.newCall(request.newBuilder().header("Accept", "application/json").header("User-Agent", "GistApp/2.0 (Android)").build())
+        wait.invokeOnCancellation { call.cancel() }
+        call.enqueue(object : Callback {
+            override fun onFailure(call: Call, e: IOException) { if (wait.isActive) wait.resumeWithException(ApiError(if (e is InterruptedIOException) "等太久了，稍后再试" else "网络连不上")) }
+            override fun onResponse(call: Call, response: Response) {
+                val result = runCatching { response.use { (it.body?.string() ?: "") to it.code } }
+                if (wait.isActive) result.fold({ wait.resume(it) }, { wait.resumeWithException(ApiError("网络连不上")) })
+            }
+        })
+    }
+
+    @Serializable private class Failure(val error: String? = null)
+    suspend fun request(method: String, path: String, body: String? = null): String {
+        val payload = body?.toRequestBody("application/json".toMediaType()) ?: if (method == "GET" || method == "DELETE") null else "".toRequestBody()
+        val (text, status) = send(Request.Builder().url(base + path).method(method, payload).build())
+        if (status == 401) { onSignedOut(); throw ApiError("请重新登录", 401) }
+        if (status !in 200..299) throw ApiError(runCatching { json.decodeFromString<Failure>(text).error }.getOrNull() ?: "服务器出错了（$status）", status)
+        return text
+    }
+    inline fun <reified T> read(text: String): T = runCatching { json.decodeFromString<T>(text) }.getOrElse { throw ApiError("服务器返回的内容看不懂", 200) }
+    suspend inline fun <reified T> get(path: String): T = read(request("GET", path))
+    suspend inline fun <reified B, reified T> send(method: String, path: String, body: B): T = read(request(method, path, json.encodeToString(body)))
+
+    suspend fun login(username: String, password: String) {
+        val (_, status) = send(Request.Builder().url("$base/login").post(FormBody.Builder().add("username", username).add("password", password).add("next", "/").build()).build())
+        when {
+            status == 303 && hasSession -> return
+            status == 401 -> throw ApiError("用户名或密码不正确", 401)
+            status == 429 -> throw ApiError("登录失败次数太多，请 15 分钟后再试", 429)
+            else -> throw ApiError("登录没有成功，稍后再试", status.coerceAtLeast(1))
+        }
+    }
+    companion object { private const val NAME = "gist_session" }
+}
+@Serializable class Empty
