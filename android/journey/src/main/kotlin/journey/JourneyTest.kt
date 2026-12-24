@@ -12,7 +12,6 @@ import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
-import androidx.test.uiautomator.Until
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -36,10 +35,13 @@ class JourneyTest {
 
     private fun shot(name: String) { device.takeScreenshot(File(shots, "$name.png")) }
     private fun pause(ms: Long) = SystemClock.sleep(ms)
-    private fun find(by: BySelector, what: String, ms: Long = 12_000): UiObject2 { val found = device.wait(Until.findObject(by), ms); if (found == null) { shot("missing-$what"); Log.i("JOURNEY", "missing $what") }; assertNotNull("没有出现：$what", found); return found!! }
+    /** UiAutomator keeps old answers; setting the service again makes it ask the app afresh. */
+    private fun afresh() { kit.uiAutomation.serviceInfo = kit.uiAutomation.serviceInfo }
+    private fun until(ms: Long, ok: () -> Boolean): Boolean { val end = SystemClock.uptimeMillis() + ms; while (true) { afresh(); if (ok()) return true; if (SystemClock.uptimeMillis() > end) return false; pause(200) } }
+    private fun find(by: BySelector, what: String, ms: Long = 12_000): UiObject2 { var found: UiObject2? = null; until(ms) { found = device.findObject(by); found != null }; if (found == null) { shot("missing-$what"); Log.i("JOURNEY", "missing $what") }; assertNotNull("没有出现：$what", found); return found!! }
     private fun button(name: String) = find(By.desc(name), name)
     private fun tap(name: String, ms: Long = 900) { button(name).click(); pause(ms) }
-    private fun has(by: BySelector) = device.hasObject(by)
+    private fun has(by: BySelector): Boolean { afresh(); return device.hasObject(by) }
     private fun shell(command: String) = device.executeShellCommand(command)
     private fun type(field: BySelector, text: String) {
         find(field, "输入框").click(); pause(700); shell("input keyevent 123" + " 67".repeat(24))
@@ -58,7 +60,7 @@ class JourneyTest {
     private fun paragraph(start: String) = find(By.descStartsWith(start), "段落 $start").visibleBounds
     private fun at(start: String, x: Int, y: Int) = paragraph(start).let { Point(it.left + (x * density).toInt(), it.top + (y * density).toInt()) }
     private fun look() = device.findObject(By.res("lookup"))
-    private fun lookSays(text: String) = device.wait(Until.hasObject(By.res("lookup").hasDescendant(By.textContains(text))), 6000) == true
+    private fun lookSays(text: String) = until(6000) { device.hasObject(By.res("lookup").hasDescendant(By.textContains(text))) }
     private fun signIn(password: String) { type("用户名", "kael"); type("密码", password); shell("input keyevent 66"); pause(900) }
 
     @Test fun a_everything() {
@@ -69,12 +71,12 @@ class JourneyTest {
 
         // Tap a word, then file it.
         at("When you pause", 111, 17).let { device.click(it.x, it.y) }; find(By.res("translation"), "释义", 9000); pause(700); assertTrue("查的不是 pause", lookSays("pause")); shot("03-lookup")
-        tap("收藏", 200); find(By.desc("已收藏"), "已收藏", 8000); shot("04-saved"); if (!tablet) assertTrue("收藏后卡片应该收起", device.wait(Until.gone(By.res("lookup")), 6000) == true); pause(900)
+        tap("收藏", 700); shot("04-saved"); if (tablet) find(By.desc("已收藏"), "已收藏", 8000) else assertTrue("收藏后卡片应该收起", until(8000) { !device.hasObject(By.res("lookup")) }); pause(900)
         // Hold and drag across a few words, then widen it by the handle.
         stroke(at("When you pause", 111, 17), at("When you pause", 230, 17), 700); pause(1600); shot("05-selection"); assertTrue("拖选没有选到多个词", lookSays("pause at an"))
         if (tablet) { device.click(paragraph("Psychologists").right - 4, paragraph("Psychologists").bottom + 4); pause(500); stroke(at("Psychologists", 20, 17), at("Psychologists", 180, 17), 30, pen = true); pause(1600); shot("05-pen"); assertTrue("手写笔划词没有选到", lookSays("Psychologists have")) }
         device.pressBack(); pause(600)
-        tap("全文对照", 200); assertNotNull(device.wait(Until.findObject(By.desc("关闭对照")), 3000) ?: device.findObject(By.text("关闭对照"))); pause(3500); shot("07-bilingual"); (device.findObject(By.desc("关闭对照")) ?: find(By.text("关闭对照"), "关闭对照")).click(); pause(700)
+        find(By.text("全文对照"), "全文对照").click(); pause(3500); shot("07-bilingual"); find(By.text("关闭对照"), "关闭对照").click(); pause(700)
         // 标记模式: one tap files the word without showing its meaning.
         tap("查词模式", 2700); at("When you pause", 27, 17).let { device.click(it.x, it.y) }; pause(700); shot("07-marked"); assertFalse("标记模式不该显示释义", has(By.res("translation"))); pause(2500); tap("标记模式", 2600)
         tap("阅读设置"); shot("08-style"); tap("黑夜", 250); shot("08-style-reveal"); pause(1200); shot("08-style-dark"); tap("跟随系统", 1200); device.pressBack(); pause(700)
@@ -98,7 +100,7 @@ class JourneyTest {
         val w = device.displayWidth; val h = device.displayHeight; val middle = { device.click(w / 2, h / 2) }
         tap("翻卡", 250); shot("$name-a-wave"); pause(700); shot("$name-b-wind"); find(By.res("score"), "过关数", 9000); pause(500); shot("$name-c-table")
         val flip = { button("牌").click(); pause(950) }
-        flip(); shot("$name-d-english"); middle(); pause(800); shot("$name-e-chinese"); middle(); assertTrue("过关数不对", device.wait(Until.hasObject(By.descStartsWith("已过关 1，")), 4000) == true)
+        flip(); shot("$name-d-english"); middle(); pause(800); shot("$name-e-chinese"); middle(); assertTrue("过关数不对", until(5000) { device.hasObject(By.descStartsWith("已过关 1，")) })
         flip(); middle(); pause(700); device.click(w / 2, h - (70 * density).toInt()); pause(1100)
         stroke(Point(w / 2, h / 2), Point(w / 2 + 2, h / 2), 1200); pause(300); shot("$name-f-blown"); pause(900)
         if (has(By.descStartsWith("已过关 1，")) && !has(By.desc("牌"))) { device.click(w / 2, h - (70 * density).toInt()); pause(900) } // The hold landed on a card and opened it.

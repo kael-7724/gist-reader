@@ -53,7 +53,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.offset
@@ -80,11 +80,13 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
@@ -103,6 +105,7 @@ import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -205,6 +208,7 @@ fun Root(store: Store) {
                             Store.Phase.ready -> Main(store)
                         }
                     }
+                    WatchKeyboard()
                     Toasts(store)
                 }
                 Curtain()
@@ -292,6 +296,11 @@ private fun Rail(store: Store) {
     }
 }
 
+/** Makes room for the keyboard. Some tablets now and then report one as tall as the window; it never gets more than 60% of it. */
+fun Modifier.keyboard() = layout { box, limits -> val keys = keyboardHeight.coerceAtMost((limits.maxHeight * 0.6f).toInt()); val it = box.measure(limits.copy(minHeight = (limits.minHeight - keys).coerceAtLeast(0), maxHeight = limits.maxHeight - keys)); layout(it.width, it.height + keys) { it.place(0, 0) } }
+private var keyboardHeight by mutableIntStateOf(0)
+@Composable private fun WatchKeyboard() { val ime = WindowInsets.ime; val density = LocalDensity.current; LaunchedEffect(ime, density) { snapshotFlow { ime.getBottom(density) }.collect { keyboardHeight = it } } }
+
 /** Floating buttons over the page. The title fades in once the big one has scrolled away. */
 @Composable
 fun BoxScope.TopBar(leading: @Composable () -> Unit = {}, title: String = "", trailing: @Composable () -> Unit = {}) {
@@ -321,7 +330,7 @@ fun Panel(open: Boolean, place: Place, onClose: () -> Unit, full: Boolean = true
     BackHandler(open, onClose)
     AnimatedVisibility(open, enter = fadeIn(tween(220)), exit = fadeOut(tween(220))) { Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black.copy(alpha = if (Ink.dark) 0.55f else 0.24f)).pointerInput(Unit) { detectTapGestures { onClose() } }) }
     val move = spring<IntOffset>(0.86f, 420f)
-    Box(Modifier.fillMaxSize().imePadding(), if (place == Place.bottom) Alignment.BottomCenter else if (place == Place.side) Alignment.CenterStart else Alignment.Center) {
+    Box(Modifier.fillMaxSize().keyboard(), if (place == Place.bottom) Alignment.BottomCenter else if (place == Place.side) Alignment.CenterStart else Alignment.Center) {
         AnimatedVisibility(open, enter = when (place) { Place.bottom -> slideInVertically(move) { it }; Place.side -> slideInHorizontally(move) { -it }; Place.middle -> fadeIn(tween(200)) + scaleIn(spring(0.8f, 500f), 0.93f) },
             exit = when (place) { Place.bottom -> slideOutVertically(tween(240)) { it }; Place.side -> slideOutHorizontally(tween(240)) { -it }; Place.middle -> fadeOut(tween(160)) + scaleOut(tween(160), 0.96f) }) {
             val shape = when (place) { Place.bottom -> RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp); Place.side -> RoundedCornerShape(topEnd = 28.dp, bottomEnd = 28.dp); Place.middle -> RoundedCornerShape(28.dp) }
@@ -348,7 +357,7 @@ private fun Question(store: Store) {
     val ask = store.ask; var last by remember { mutableStateOf<Ask?>(null) }; if (ask != null) last = ask
     BackHandler(ask != null) { store.ask = null }
     AnimatedVisibility(ask != null, enter = fadeIn(tween(160)), exit = fadeOut(tween(160))) { Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black.copy(alpha = if (Ink.dark) 0.6f else 0.3f)).pointerInput(Unit) { detectTapGestures { store.ask = null } }) }
-    Box(Modifier.fillMaxSize().imePadding(), Alignment.Center) {
+    Box(Modifier.fillMaxSize().keyboard(), Alignment.Center) {
         AnimatedVisibility(ask != null, enter = fadeIn(tween(140)) + scaleIn(spring(0.72f, 600f), 0.9f), exit = fadeOut(tween(130)) + scaleOut(tween(130), 0.95f)) {
             val now = last ?: return@AnimatedVisibility; var text by remember(now) { mutableStateOf(now.field.orEmpty()) }; val focus = remember { FocusRequester() }
             Column(Modifier.padding(28.dp).widthIn(max = 380.dp).fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(Ink.raised).border(0.7.dp, Ink.line, RoundedCornerShape(26.dp)).pointerInput(Unit) { detectTapGestures { } }.padding(22.dp), Arrangement.spacedBy(10.dp)) {
@@ -389,7 +398,7 @@ private fun Login(store: Store) {
         if (name.isNotBlank() && password.isNotEmpty() && !busy) { busy = true; error = ""; keyboard?.hide()
             scope.launch { try { store.signIn(name.trim().lowercase(), password); Haptic.done() } catch (e: ApiError) { error = e.message; Haptic.no(); launch { shake.snapTo(0f); shake.animateTo(1f, tween(400, easing = LinearEasing)) } }; busy = false } }
     }
-    Box(Modifier.fillMaxSize().background(Ink.paper).imePadding().verticalScroll(rememberScrollState()), Alignment.TopCenter) {
+    Box(Modifier.fillMaxSize().background(Ink.paper).keyboard().verticalScroll(rememberScrollState()), Alignment.TopCenter) {
         BoxWithConstraints { Column(Modifier.widthIn(max = 372.dp).padding(horizontal = 28.dp).padding(top = LocalRoom.current.top + if (LocalRoom.current.wide) 120.dp else 88.dp, bottom = 40.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Glyph(Icons.mark, 76.dp, modifier = Modifier.graphicsLayer { val s = 1.5f - 0.5f * shown.value; scaleX = s; scaleY = s; alpha = shown.value.coerceIn(0f, 1f) })
             Serif("Gist", 34f, 500, Modifier.padding(top = 14.dp, bottom = 40.dp))

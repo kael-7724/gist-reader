@@ -40,6 +40,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -341,7 +342,8 @@ private fun SidePanel(store: Store, model: ReaderModel, article: Article) {
         Box(Modifier.padding(horizontal = 24.dp, vertical = 12.dp).fillMaxWidth().height(1.dp).background(Ink.hair))
         if (mine.isNotEmpty()) {
             Box(Modifier.padding(horizontal = 24.dp, vertical = 8.dp)) { Heading("这篇收藏", "${mine.size} 个") }
-            LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 24.dp)) {
+            val list = rememberLazyListState(); LaunchedEffect(mine.first().id) { list.animateScrollToItem(0) } // A new word shows itself.
+            LazyColumn(Modifier.weight(1f), list, PaddingValues(bottom = 24.dp)) {
                 items(mine, key = { it.id }) { word -> Row(Modifier.animateItem().fillMaxWidth().press { model.jump(word.text) }.padding(horizontal = 24.dp, vertical = 9.dp), Arrangement.spacedBy(12.dp)) { Serif(word.text, 17f, 600, Modifier.alignByBaseline(), lines = 1); if (word.translation.isEmpty()) Shimmer(Modifier.align(Alignment.CenterVertically).width(50.dp), 8.dp) else Song(word.translation, 14f, Modifier.weight(1f).alignByBaseline(), Ink.soft, 1) } }
             }
         }
