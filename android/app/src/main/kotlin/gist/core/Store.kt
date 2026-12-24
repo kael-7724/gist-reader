@@ -2,6 +2,8 @@ package gist.core
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.net.ConnectivityManager
+import android.net.Network
 import android.speech.tts.TextToSpeech
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -101,7 +103,11 @@ class Store(private val context: Context, val scope: CoroutineScope, private val
     val singles get() = words.filter { !it.isPhrase }
     val phrases get() = words.filter { it.isPhrase }
 
-    init { api.onSignedOut = { scope.launch { if (phase == Phase.ready) { forget(); say("请重新登录") } } } }
+    init {
+        api.onSignedOut = { scope.launch { if (phase == Phase.ready) { forget(); say("请重新登录") } } }
+        // Back online: fetch what is missing and send what was queued.
+        runCatching { context.getSystemService(ConnectivityManager::class.java)?.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() { override fun onAvailable(network: Network) { scope.launch { if (phase == Phase.ready && offline) { delay(800); refresh() } } } }) }
+    }
 
     // Session
 

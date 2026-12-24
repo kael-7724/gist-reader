@@ -34,6 +34,7 @@
 | `self-host/` | 自建部署用的 Worker 入口：登录、多账号、管理页、MCP 连接器 |
 | `drizzle/` | D1 数据库迁移 |
 | `ios/` | iOS App（SwiftUI 原生，用 XcodeGen 生成工程） |
+| `android/` | 安卓 App（Kotlin + Jetpack Compose 原生，手机和平板） |
 
 ## iOS App
 
@@ -44,6 +45,16 @@ cd ios && xcodegen && open Gist.xcodeproj
 ```
 
 想连自己部署的网站，改 `ios/Gist/Core/API.swift` 里的地址。
+
+## 安卓 App
+
+`android/` 是用 Kotlin 和 Jetpack Compose 写的原生 App（Android 8 以上，能装安卓应用的鸿蒙平板也可以），平板有单独的排版。字体和词库直接用 `ios/` 里的同一份文件。推送后 GitHub Actions 会编译出未签名的 APK，并在手机和平板模拟器里连着真实的网站代码走一遍主要流程、逐页截图。
+
+```bash
+cd android && ./gradlew :app:assembleDebug
+```
+
+想自己签名，在 `android/signing.properties` 里写 `file`、`alias`、`password` 三行（这个文件不会进仓库）。想连自己部署的网站，改 `android/app/build.gradle.kts` 里的 `SITE`。
 
 ## 部署
 

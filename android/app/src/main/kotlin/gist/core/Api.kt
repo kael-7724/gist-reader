@@ -1,6 +1,7 @@
 package gist.core
 
 import android.content.SharedPreferences
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.serialization.Serializable
 import okhttp3.Call
@@ -54,7 +55,11 @@ class Api(private val prefs: SharedPreferences, var base: String) {
     @Serializable private class Failure(val error: String? = null)
     suspend fun request(method: String, path: String, body: String? = null): String {
         val payload = body?.toRequestBody("application/json".toMediaType()) ?: if (method == "GET" || method == "DELETE") null else "".toRequestBody()
-        val (text, status) = send(Request.Builder().url(base + path).method(method, payload).build())
+        val call = Request.Builder().url(base + path).method(method, payload).build()
+        // A dropped connection is common while a device changes networks. Reading again is harmless, so it is tried again quietly.
+        var tries = 0; var answer: Pair<String, Int>
+        while (true) try { answer = send(call); break } catch (e: ApiError) { if (method != "GET" || ++tries > 2) throw e; delay(tries * 600L) }
+        val (text, status) = answer
         if (status == 401) { onSignedOut(); throw ApiError("请重新登录", 401) }
         if (status !in 200..299) throw ApiError(runCatching { json.decodeFromString<Failure>(text).error }.getOrNull() ?: "服务器出错了（$status）", status)
         return text

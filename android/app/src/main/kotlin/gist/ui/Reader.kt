@@ -176,7 +176,8 @@ fun ReaderScreen(store: Store, model: ReaderModel) {
     Row(Modifier.fillMaxSize()) {
         BoxWithConstraints(Modifier.weight(1f).fillMaxHeight()) {
             val ready = parts?.takeIf { it.id == article.id && (store.loaded || store.phase != Store.Phase.ready) }
-            if (ready == null) Skeleton(room) else key(article.id) { Page(store, model, article, ready, maxWidth, maxHeight) }
+            if (!store.loaded && store.offline) Column(Modifier.fillMaxSize(), Arrangement.Center, Alignment.CenterHorizontally) { Glyph(Icons.offline, 30.dp, Ink.soft); Song("网络连不上", 16f, Modifier.padding(top = 14.dp, bottom = 20.dp), Ink.soft); LineButton("重试", icon = Icons.redo, busy = store.refreshing) { store.pull() } }
+            else if (ready == null) Skeleton(room) else key(article.id) { Page(store, model, article, ready, maxWidth, maxHeight) }
             if (!room.panel) Box(Modifier.align(Alignment.BottomCenter).padding(start = 12.dp, end = 12.dp, bottom = room.bottom + 6.dp)) { LookupCard(store, model, article) }
         }
         if (room.panel) SidePanel(store, model, article)
