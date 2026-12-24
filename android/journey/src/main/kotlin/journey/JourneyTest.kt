@@ -68,7 +68,7 @@ class JourneyTest {
         paragraph("When you pause"); pause(1500); shot("02-reader")
 
         // Tap a word, then file it.
-        at("When you pause", 111, 17).let { device.click(it.x, it.y) }; assertTrue("释义没有出现", device.wait(Until.hasObject(By.res("translation")), 9000) == true); pause(700); assertTrue("查的不是 pause", lookSays("pause")); shot("03-lookup")
+        at("When you pause", 111, 17).let { device.click(it.x, it.y) }; find(By.res("translation"), "释义", 9000); pause(700); assertTrue("查的不是 pause", lookSays("pause")); shot("03-lookup")
         tap("收藏", 200); find(By.desc("已收藏"), "已收藏", 8000); shot("04-saved"); if (!tablet) assertTrue("收藏后卡片应该收起", device.wait(Until.gone(By.res("lookup")), 6000) == true); pause(900)
         // Hold and drag across a few words, then widen it by the handle.
         stroke(at("When you pause", 111, 17), at("When you pause", 230, 17), 700); pause(1600); shot("05-selection"); assertTrue("拖选没有选到多个词", lookSays("pause at an"))

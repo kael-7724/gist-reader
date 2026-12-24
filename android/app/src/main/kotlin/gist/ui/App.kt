@@ -94,6 +94,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
@@ -245,6 +246,7 @@ private fun Main(store: Store) {
                     }
                 }
             }
+            if (!room.wide) { val paper = Ink.paper; Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(room.bottom - 30.dp).background(Brush.verticalGradient(0f to paper.copy(alpha = 0f), 0.75f to paper.copy(alpha = 0.94f), 1f to paper))) }
             if (!room.wide) BottomBar(store, Modifier.align(Alignment.BottomCenter))
         }
     }

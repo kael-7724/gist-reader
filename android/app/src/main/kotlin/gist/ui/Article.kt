@@ -153,7 +153,7 @@ fun Paragraph(index: Int, text: String, looks: Looks, width: Int, marks: Marks, 
             if (down.type == PointerType.Stylus || down.type == PointerType.Mouse) { // A pen or a mouse selects at once; fingers scroll, so they hold first.
                 while (true) {
                     val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
-                    if (!change.pressed) { if (!change.isConsumed) tap(word(point, true)); break }
+                    if (!change.pressed) { if (!change.isConsumed) { change.consume(); tap(word(point, true)) }; break }
                     if ((change.position - point).getDistance() > viewConfiguration.touchSlop * 0.6f) { change.consume(); word(point, false)?.let { select(it, false); drag(down.id, it, it) }; break }
                 }
                 return@awaitEachGesture
@@ -161,7 +161,8 @@ fun Paragraph(index: Int, text: String, looks: Looks, width: Int, marks: Marks, 
             val up = try { withTimeout(viewConfiguration.longPressTimeoutMillis) { waitForUpOrCancellation() } } catch (_: PointerEventTimeoutCancellationException) {
                 word(point, false)?.let { Haptic.hold(); select(it, false); drag(down.id, it, it) }; return@awaitEachGesture
             }
-            if (up != null) tap(word(point, true))
+            // Taken here, or the page behind would see the same tap as one on empty space and close the card.
+            if (up != null) { up.consume(); tap(word(point, true)) }
         }
     }) {
         val ink = Ink.text; val unit = setting.unit
