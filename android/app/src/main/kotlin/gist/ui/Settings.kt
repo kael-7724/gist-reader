@@ -136,7 +136,7 @@ fun StyleSheet(store: Store) {
         }
         Column {
             Row_ { Txt("考研词标记", Modifier.weight(1f)); Toggle(s.exam, "考研词标记") { s.exam = it } }
-            Row_ { Txt("全文对照翻译", Modifier.weight(1f)); Toggle(s.bilingual, "全文对照翻译") { on -> if (on && !store.ai.connected) { store.say("先在设置里连接 AI 模型"); store.sheet = gist.core.Sheet.settings } else s.bilingual = on } }
+            Row_ { Txt("全文对照翻译", Modifier.weight(1f)); Toggle(s.bilingual, "全文对照翻译") { store.toggleBilingual() } }
         }
     }
 }

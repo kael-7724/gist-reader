@@ -220,7 +220,7 @@ private fun Page(store: Store, model: ReaderModel, article: Article, parts: Part
                             onSelect = { range, done -> if (done) { model.light = null; model.pick(article, i, text, range, !settings.mark) } else model.light = Triple(i, range, true) })
                     }
                     val answer = if (settings.bilingual && article.id > 0) model.chinese[model.key(article.id, text)] ?: Answer.Waiting else null
-                    val chinese = @Composable { modifier: Modifier -> Chinese(answer, settings.size, modifier) { if (!store.ai.connected) store.sheet = Sheet.settings else scope.launch { model.translate(article.id, parts.paragraphs, i) } } }
+                    val chinese = @Composable { modifier: Modifier -> Chinese(answer, settings.size, modifier) { scope.launch { if (!store.hasAI()) store.sheet = Sheet.settings else model.translate(article.id, parts.paragraphs, i) } } }
                     Box(Modifier.width(column).padding(top = if (heading) gap * 0.7f else 0.dp, bottom = gap)) {
                         if (beside && answer != null) Row(horizontalArrangement = Arrangement.spacedBy(gutter)) { Box(Modifier.width(with(density) { textWidth.toDp() })) { english(Modifier) }; Box(Modifier.weight(1f).padding(top = (settings.size * (settings.leading - 1.5f) / 2).coerceAtLeast(0f).dp)) { chinese(Modifier) } }
                         else Column { english(Modifier); if (answer != null) Box(Modifier.padding(top = gap * 0.45f)) { chinese(Modifier.drawBehind { drawRect(Ink.line, Offset(0f, 4.dp.toPx()), Size(2.dp.toPx(), size.height - 8.dp.toPx())) }.padding(start = (settings.size * 0.8f).dp)) } }
@@ -262,7 +262,7 @@ private fun Header(store: Store, article: Article, parts: Parts, modifier: Modif
                     Row { Txt("${source.publisher} · ${source.date}", size = 13f, color = Ink.soft); if (source.url != null) { Txt(" · ", size = 13f, color = Ink.soft); androidx.compose.foundation.text.BasicText("原文", Modifier.press { context.open(source.url) }, style(13f).copy(textDecoration = TextDecoration.Underline)) } }
                 }
             }
-            LineButton(if (settings.bilingual) "关闭对照" else "全文对照", icon = Icons.languages, height = 36.dp, strong = settings.bilingual) { if (!settings.bilingual && !store.ai.connected) { store.say("先在设置里连接 AI 模型"); store.sheet = Sheet.settings } else { Haptic.tap(); settings.bilingual = !settings.bilingual } }
+            LineButton(if (settings.bilingual) "关闭对照" else "全文对照", icon = Icons.languages, height = 36.dp, strong = settings.bilingual) { Haptic.tap(); store.toggleBilingual() }
         }
         Box(Modifier.fillMaxWidth().padding(top = 4.dp).height(1.dp).background(Ink.hair))
     }

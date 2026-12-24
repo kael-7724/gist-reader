@@ -47,6 +47,7 @@ class JourneyTest {
         find(field, "输入框").click(); pause(700); shell("input keyevent 123" + " 67".repeat(24))
         text.split("\n").forEachIndexed { i, line -> if (i > 0) shell("input keyevent 66"); if (line.isNotEmpty()) shell("input text ${line.replace(" ", "%s")}") }; pause(400)
     }
+    private fun hideKeyboard() { if ("mInputShown=true" in shell("dumpsys input_method")) { device.pressBack(); pause(700) } }
     private fun type(field: String, text: String) = type(By.desc(field), text)
     private fun launch(extra: Intent.() -> Unit = {}) { kit.context.startActivity(Intent().setClassName(APP, "gist.ui.MainActivity").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).apply(extra)) }
     /** A finger or a pen that goes down, waits, moves and lifts. */
@@ -81,8 +82,8 @@ class JourneyTest {
         tap("查词模式", 2700); at("When you pause", 27, 17).let { device.click(it.x, it.y) }; pause(700); shot("07-marked"); assertFalse("标记模式不该显示释义", has(By.res("translation"))); pause(2500); tap("标记模式", 2600)
         tap("阅读设置"); shot("08-style"); tap("黑夜", 250); shot("08-style-reveal"); pause(1200); shot("08-style-dark"); tap("跟随系统", 1200); device.pressBack(); pause(700)
         tap("文章库"); shot("09-library"); tap("添加文章"); find(By.text("粘贴正文"), "粘贴正文").click(); pause(900)
-        type("标题", "A Pasted Story"); type(By.res("content"), "The clever fox jumped over a remarkably lazy dog.\n\nNobody argued about it afterwards."); shot("10-add")
-        if (!has(By.descStartsWith("开始阅读"))) { device.pressBack(); pause(500) }; find(By.descStartsWith("开始阅读"), "开始阅读").click(); paragraph("Nobody argued"); pause(1500); shot("10-added")
+        type("标题", "A Pasted Story"); shot("10-add-typing"); hideKeyboard(); type(By.res("content"), "The clever fox jumped over a remarkably lazy dog.\n\nNobody argued about it afterwards."); shot("10-add")
+        hideKeyboard(); if (!has(By.descStartsWith("开始阅读"))) device.swipe(device.displayWidth / 2, device.displayHeight * 2 / 3, device.displayWidth / 2, device.displayHeight / 4, 20); find(By.descStartsWith("开始阅读"), "开始阅读").click(); paragraph("Nobody argued"); pause(1500); shot("10-added")
         tap("今日精选", 1800); shot("11-picks"); find(By.text("加入文章库"), "加入文章库").click(); find(By.text("阅读").enabled(true), "精选加入文章库"); pause(700); device.pressBack(); pause(800)
 
         tap("单词"); find(By.descStartsWith("pause"), "刚收藏的词"); shot("12-words"); find(By.descStartsWith("curiosity"), "curiosity").click(); pause(1200); shot("13-word"); device.pressBack(); pause(700)
@@ -91,7 +92,7 @@ class JourneyTest {
         tap("句子"); shot("26-sentences"); tap("统计", 3000); shot("27-stats"); for (i in 1..3) { find(By.res("stats"), "统计页").let { it.setGestureMargin(200); device.swipe(device.displayWidth / 2, device.displayHeight * 3 / 4, device.displayWidth / 2, device.displayHeight / 5, 30) }; pause(900); shot("27-stats-$i") }
         tap("设置"); shot("32-settings")
         for ((i, name) in listOf("AI 模型", "墨墨背单词", "修改密码", "账号管理").withIndex()) { find(By.text(name), name).click(); pause(1500); shot("32-settings-${i + 1}"); if (name != "账号管理") tap("返回") }
-        type("用户名", "lin-${(1000..9999).random()}"); find(By.text("创建"), "创建").click(); find(By.text("账号已创建"), "账号已创建"); pause(600); shot("33-admin"); device.pressBack(); pause(500); device.pressBack(); pause(500)
+        type("用户名", "lin-${(1000..9999).random()}"); hideKeyboard(); find(By.text("创建"), "创建").click(); find(By.text("账号已创建"), "账号已创建"); pause(600); shot("33-admin"); device.pressBack(); pause(500); device.pressBack(); pause(500)
         if (tablet) { tap("阅读"); device.setOrientationPortrait(); pause(2500); shot("34-upright"); find(By.res("article"), "转屏后的文章"); tap("单词", 1500); shot("34-upright-words"); device.setOrientationLandscape(); pause(2000) }
     }
 

@@ -12,6 +12,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.supervisorScope
@@ -141,7 +142,10 @@ class Store(private val context: Context, val scope: CoroutineScope, private val
         }
     }
     fun pull(work: suspend () -> Unit = { refresh() }) = scope.launch { refreshing = true; try { work() } finally { refreshing = false } }
-    private suspend fun <T> quiet(work: suspend () -> T): T? = try { work() } catch (e: ApiError) { null }
+    /** Tries twice: one lost answer must not make the app think there is no AI model. */
+    private suspend fun <T> quiet(work: suspend () -> T): T? { repeat(2) { try { return work() } catch (e: ApiError) { if (e.status in 400..499) return null; delay(700) } }; return null }
+    /** Looks again before sending anyone to the settings. */
+    suspend fun hasAI(): Boolean { if (!ai.connected) quiet { api.get<AI>("/api/ai/connection") }?.let { ai = it }; return ai.connected }
     private fun apply(library: Library) {
         articles = library.articles; words = library.words; sentences = library.sentences; loaded = true
         if (articles.none { it.id == articleID }) articleID = articles.firstOrNull()?.id ?: 0
@@ -215,6 +219,7 @@ class Store(private val context: Context, val scope: CoroutineScope, private val
         words.firstOrNull { it.text == clean && it.translation.isNotEmpty() }?.let { return it.translation }
         return api.get<Lookup>("/api/define?mode=realtime&word=${URLEncoder.encode(clean, "UTF-8")}").translation ?: ""
     }
+    fun toggleBilingual() = run { if (settings.bilingual) settings.bilingual = false else if (hasAI()) settings.bilingual = true else { say("先在设置里连接 AI 模型"); sheet = Sheet.settings } }
     /** A meaning already on the device, for when there is no connection. */
     fun known(text: String): String? { val forms = ref.lemmas.candidates(text); val phrase = ArticleText.normalizePhrase(text); return words.firstOrNull { (it.text in forms || it.text == phrase) && it.translation.isNotEmpty() }?.translation }
 
@@ -284,7 +289,7 @@ class Store(private val context: Context, val scope: CoroutineScope, private val
     @Serializable private class EnrichOrder(val id: Int, val refresh: Boolean)
     @Serializable private class Enriched(val similar: List<Related> = emptyList(), val lookalike: List<Related> = emptyList())
     suspend fun enrich(id: Int, refresh: Boolean = false, quietly: Boolean = false): Boolean {
-        if (!ai.connected) { if (!quietly) { say("先在设置里连接 AI 模型"); sheet = Sheet.settings }; return false }
+        if (!hasAI()) { if (!quietly) { say("先在设置里连接 AI 模型"); sheet = Sheet.settings }; return false }
         enriching = enriching + id
         return try {
             val answer: Enriched = api.send("POST", "/api/ai/enrich", EnrichOrder(id, refresh))

@@ -208,7 +208,7 @@ fun Modifier.panel(padding: Dp = 18.dp) = composed { fillMaxWidth().border(1.dp,
 @Composable fun Dial(name: String, value: Float, range: ClosedFloatingPointRange<Float>, steps: Int, text: String, onChange: (Float) -> Unit) = Row(Modifier.fillMaxWidth().height(40.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
     Txt(name, size = 14f, color = Ink.soft)
     Slider(value, onChange, Modifier.weight(1f).semantics { contentDescription = name }, valueRange = range, steps = steps, colors = SliderDefaults.colors(activeTrackColor = Ink.text, inactiveTrackColor = Ink.track, activeTickColor = Color.Transparent, inactiveTickColor = Color.Transparent),
-        thumb = { Box(Modifier.size(22.dp).dropShadow(CircleShape, Shadow(6.dp, Ink.shade, offset = DpOffset(0.dp, 2.dp))).background(Ink.raised, CircleShape).border(1.dp, Ink.line, CircleShape)) },
+        thumb = { Box(Modifier.size(22.dp).dropShadow(CircleShape, Shadow(6.dp, Ink.shade, offset = DpOffset(0.dp, 2.dp))).background(if (Ink.dark) Ink.text else Ink.raised, CircleShape).border(1.dp, Ink.line, CircleShape)) },
         track = { state -> val share = (state.value - range.start) / (range.endInclusive - range.start); Box(Modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(Ink.track)) { Box(Modifier.fillMaxWidth(share).height(4.dp).background(Ink.text)) } })
     Txt(text, Modifier.width(36.dp), size = 14f, align = TextAlign.End)
 }
