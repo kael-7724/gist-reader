@@ -40,7 +40,12 @@ class JourneyTest {
     private fun button(name: String) = find(By.desc(name), name)
     private fun tap(name: String, ms: Long = 900) { button(name).click(); pause(ms) }
     private fun has(by: BySelector) = device.hasObject(by)
-    private fun type(field: String, text: String) { button(field).click(); pause(300); button(field).text = text; pause(200) }
+    private fun shell(command: String) = device.executeShellCommand(command)
+    private fun type(field: BySelector, text: String) {
+        find(field, "输入框").click(); pause(700); shell("input keyevent 123" + " 67".repeat(24))
+        text.split("\n").forEachIndexed { i, line -> if (i > 0) shell("input keyevent 66"); if (line.isNotEmpty()) shell("input text ${line.replace(" ", "%s")}") }; pause(400)
+    }
+    private fun type(field: String, text: String) = type(By.desc(field), text)
     private fun launch(extra: Intent.() -> Unit = {}) { kit.context.startActivity(Intent().setClassName(APP, "gist.ui.MainActivity").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).apply(extra)) }
     /** A finger or a pen that goes down, waits, moves and lifts. */
     private fun stroke(from: Point, to: Point, hold: Long, pen: Boolean = false) {
@@ -54,7 +59,7 @@ class JourneyTest {
     private fun at(start: String, x: Int, y: Int) = paragraph(start).let { Point(it.left + (x * density).toInt(), it.top + (y * density).toInt()) }
     private fun look() = device.findObject(By.res("lookup"))
     private fun lookSays(text: String) = device.wait(Until.hasObject(By.res("lookup").hasDescendant(By.textContains(text))), 6000) == true
-    private fun signIn(password: String) { type("用户名", "kael"); type("密码", password); if (!has(By.desc("登录").clickable(true))) device.pressBack(); pause(300); tap("登录") }
+    private fun signIn(password: String) { type("用户名", "kael"); type("密码", password); shell("input keyevent 66"); pause(900) }
 
     @Test fun a_everything() {
         device.executeShellCommand("pm clear $APP"); pause(800); if (tablet) device.setOrientationLandscape(); launch()
@@ -74,7 +79,7 @@ class JourneyTest {
         tap("查词模式", 2700); at("When you pause", 27, 17).let { device.click(it.x, it.y) }; pause(700); shot("07-marked"); assertFalse("标记模式不该显示释义", has(By.res("translation"))); pause(2500); tap("标记模式", 2600)
         tap("阅读设置"); shot("08-style"); tap("黑夜", 250); shot("08-style-reveal"); pause(1200); shot("08-style-dark"); tap("跟随系统", 1200); device.pressBack(); pause(700)
         tap("文章库"); shot("09-library"); tap("添加文章"); find(By.text("粘贴正文"), "粘贴正文").click(); pause(900)
-        type("标题", "A Pasted Story"); find(By.res("content"), "正文").text = "The clever fox jumped over a remarkably lazy dog.\n\nNobody argued about it afterwards."; pause(500); shot("10-add")
+        type("标题", "A Pasted Story"); type(By.res("content"), "The clever fox jumped over a remarkably lazy dog.\n\nNobody argued about it afterwards."); shot("10-add")
         if (!has(By.descStartsWith("开始阅读"))) { device.pressBack(); pause(500) }; find(By.descStartsWith("开始阅读"), "开始阅读").click(); paragraph("Nobody argued"); pause(1500); shot("10-added")
         tap("今日精选", 1800); shot("11-picks"); find(By.text("加入文章库"), "加入文章库").click(); find(By.text("阅读").enabled(true), "精选加入文章库"); pause(700); device.pressBack(); pause(800)
 

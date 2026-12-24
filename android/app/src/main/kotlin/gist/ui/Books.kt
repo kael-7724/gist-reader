@@ -4,10 +4,10 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -107,8 +107,9 @@ fun WordBook(store: Store, phrases: Boolean, deal: (CardSession) -> Unit) {
     if (store.word != null && store.words.none { it.id == store.word }) store.word = null
     androidx.activity.compose.BackHandler(store.word != null && room.panel) { store.word = null }
 
-    Row(Modifier.fillMaxSize()) {
-        Box(Modifier.weight(1f).fillMaxHeight()) {
+    Box(Modifier.fillMaxSize()) {
+        // The wall takes its new width at once, so the tiles glide to their places a single time.
+        Box(Modifier.fillMaxSize().padding(end = if (room.panel && store.word != null) 380.dp else 0.dp)) {
             Pull(store, { store.refresh() }) {
                 LazyVerticalGrid(GridCells.Adaptive(if (room.wide) 178.dp else 150.dp), Modifier.fillMaxSize().testTag("book"), grid, PaddingValues(start = 16.dp, end = 16.dp, top = room.top + 66.dp, bottom = room.bottom + 30.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     item(span = { GridItemSpan(maxLineSpan) }) {
@@ -149,9 +150,9 @@ fun WordBook(store: Store, phrases: Boolean, deal: (CardSession) -> Unit) {
             }
         }
         // On a wide tablet the word opens beside the wall instead of over it.
-        AnimatedVisibility(room.panel && store.word != null, enter = expandHorizontally(spring(0.9f, 420f), Alignment.Start) + fadeIn(), exit = shrinkHorizontally(tween(220), Alignment.Start) + fadeOut(tween(150))) {
+        AnimatedVisibility(room.panel && store.word != null, Modifier.align(Alignment.CenterEnd), enter = slideInHorizontally(spring(0.9f, 420f)) { it / 2 } + fadeIn(), exit = slideOutHorizontally(tween(220)) { it / 2 } + fadeOut(tween(150))) {
             var last by remember { mutableStateOf(store.word) }; if (store.word != null) last = store.word
-            Box(Modifier.width(380.dp).fillMaxHeight().drawBehind { drawRect(Ink.hair, size = Size(1.dp.toPx(), size.height)) }) {
+            Box(Modifier.width(380.dp).fillMaxHeight().background(Ink.paper).drawBehind { drawRect(Ink.hair, size = Size(1.dp.toPx(), size.height)) }) {
                 Column(Modifier.verticalScroll(rememberScrollState()).padding(top = room.top + 66.dp, start = 28.dp, end = 26.dp, bottom = 28.dp)) { last?.let { WordCard(store, it) { store.word = null } } }
                 IconButton(Icons.close, "关闭", Modifier.align(Alignment.TopEnd).padding(top = room.top + 10.dp, end = 12.dp), color = Ink.soft) { store.word = null }
             }
