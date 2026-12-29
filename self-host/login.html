@@ -28,9 +28,8 @@
   button:disabled { opacity: .5; cursor: default; }
   button.plain { background: none; color: var(--quiet); box-shadow: none; font-weight: 400; font-size: 15px; height: 44px; margin: 0; }
   p { margin: 0; text-align: center; font-size: 15px; color: var(--quiet); }
-  .say { margin-bottom: 10px; line-height: 1.7; } .say b { color: var(--ink); font-weight: 600; }
+  .say { margin-bottom: 10px; font-size: 17px; color: var(--ink); } .say b { color: var(--ink); font-weight: 600; }
   .error { min-height: 26px; }
-  #foot { font-size: 13px; margin-top: 22px; }
 </style>
 </head>
 <body>
@@ -47,7 +46,7 @@
     <button type="button" class="plain" id="turn" hidden>没有账号？用邀请码注册</button>
   </form>
   <form id="renew" hidden>
-    <p class="say">Gist 和手迹现在用同一个账号。<br>原来的密码太简单，换一个，之后两边都用它。</p>
+    <p class="say">原来的密码太简单，换一个</p>
     <input type="hidden" autocomplete="username" name="username">
     <input name="a" type="password" autocomplete="new-password" placeholder="新密码，至少 8 位" aria-label="新密码，至少 8 位" required>
     <input name="b" type="password" autocomplete="new-password" placeholder="再输一遍密码" aria-label="再输一遍密码" required>
@@ -55,26 +54,23 @@
     <p class="error" role="alert"></p>
   </form>
   <form id="first" hidden>
-    <p class="say"><b id="who"></b>，第一次用这个账号来 Gist。</p>
+    <p class="say"><b id="who"></b></p>
     <button type="button" id="start">直接开始</button>
     <button type="button" class="plain" id="have">我以前有 Gist 账号</button>
     <p class="error" role="alert"></p>
   </form>
   <form id="link" hidden>
-    <p class="say">填原来的 Gist 账号和密码，<br>文章和单词会接到现在这个账号上。</p>
-    <input name="username" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="原来的账号" aria-label="原来的账号" required>
+    <input name="username" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="原来的 Gist 账号" aria-label="原来的 Gist 账号" required>
     <input name="password" type="password" autocomplete="off" placeholder="原来的密码" aria-label="原来的密码" required>
     <button type="submit">接上</button>
     <button type="button" class="plain" id="back">返回</button>
     <p class="error" role="alert"></p>
   </form>
-  <p id="foot">没有账号？请联系管理员</p>
 </main>
 <script nonce="{{NONCE}}">
 (() => {
   const $ = (id) => document.getElementById(id), sign = $("sign");
   if (!sign.dataset.shared || !crypto.subtle) return;
-  $("foot").textContent = "手迹、Gist、词典是同一个账号";
   const norm = (s) => s.normalize("NFKC").trim().toLowerCase();
   // The same stretching 手迹 uses: the server sees the result, not the password.
   const keyOf = async (name, pass) => {
@@ -88,7 +84,7 @@
     if (!res.ok) throw Object.assign(new Error(data.error || "没有成功，再试一次"), { status: res.status });
     return data;
   };
-  const show = (id) => { for (const f of document.forms) f.hidden = f.id !== id; $("foot").hidden = id !== "sign"; $(id).querySelector("input:not([type=hidden])")?.focus(); };
+  const show = (id) => { for (const f of document.forms) f.hidden = f.id !== id; $(id).querySelector("input:not([type=hidden])")?.focus(); };
   const home = () => location.replace(sign.elements.next.value || "/");
   const run = (form, job) => async (event) => {
     event?.preventDefault(); const say = form.querySelector(".error"), all = [...form.querySelectorAll("button")];

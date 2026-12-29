@@ -417,7 +417,6 @@ private fun Login(store: Store) {
                 SolidButton(if (joining) "注册" else "登录", Modifier.fillMaxWidth(), ready, busy) { go() }
             }
             Txt(if (joining) "已有账号？去登录" else "没有账号？用邀请码注册", Modifier.padding(top = 10.dp).press { joining = !joining; error = "" }.padding(12.dp), 15f, Ink.soft)
-            Txt("手迹、Gist、词典是同一个账号", Modifier.padding(top = 10.dp), 12f, Ink.soft)
         } }
     }
 }

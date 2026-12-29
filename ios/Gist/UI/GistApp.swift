@@ -112,7 +112,6 @@ struct LoginView: View {
                 }
                 .modifier(Shake(turns: CGFloat(shake)))
                 .offset(y: shown ? 0 : 18).opacity(shown ? 1 : 0)
-                Text("手迹、Gist、词典是同一个账号").font(.system(size: 12)).foregroundStyle(Color.soft).padding(.top, 14)
             }
             .foregroundStyle(Color.ink).frame(maxWidth: 360).padding(.horizontal, 28).padding(.top, 96).frame(maxWidth: .infinity)
         }
