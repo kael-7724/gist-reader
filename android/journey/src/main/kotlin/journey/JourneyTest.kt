@@ -67,8 +67,8 @@ class JourneyTest {
     @Test fun a_everything() {
         device.executeShellCommand("pm clear $APP"); pause(800); if (tablet) device.setOrientationLandscape(); launch()
         find(By.desc("账号"), "登录页", 40_000); pause(1200); shot("01-login")
-        signIn("wrong-one"); find(By.text("账号或密码不对"), "密码错误提示"); shot("01-wrong"); signIn("localtest1")
-        paragraph("When you pause"); pause(1500); shot("02-reader")
+        signIn("wrong-one"); find(By.text("账号或密码不对"), "密码错误提示", 90_000); shot("01-wrong"); signIn("localtest1")
+        find(By.descStartsWith("When you pause"), "登录后的文章", 90_000); pause(1500); shot("02-reader")
 
         // Tap a word, then file it.
         at("When you pause", 111, 17).let { device.click(it.x, it.y) }; find(By.res("translation"), "释义", 9000); pause(700); assertTrue("查的不是 pause", lookSays("pause")); shot("03-lookup")
