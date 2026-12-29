@@ -1,3 +1,4 @@
+import CommonCrypto
 import Foundation
 
 struct APIError: LocalizedError {
@@ -72,19 +73,36 @@ final class API: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
         catch { throw APIError(message: "服务器返回的内容看不懂", status: 200) }
     }
 
+    /// Shared accounts are the ones from 手迹: the password goes through 600,000 rounds here and only the result is sent.
+    static func derive(_ name: String, _ password: String) -> String {
+        let plain = password.precomposedStringWithCompatibilityMapping
+        let salt = Array("shouji|\(name.precomposedStringWithCompatibilityMapping.trimmingCharacters(in: .whitespacesAndNewlines).lowercased())".utf8)
+        var out = [UInt8](repeating: 0, count: 32)
+        CCKeyDerivationPBKDF(CCPBKDFAlgorithm(kCCPBKDF2), plain, plain.utf8.count, salt, salt.count, CCPseudoRandomAlgorithm(kCCPRFHmacAlgSHA256), 600_000, &out, out.count)
+        return out.map { String(format: "%02x", $0) }.joined()
+    }
+
     func login(username: String, password: String) async throws {
+        let key = await Task.detached { Self.derive(username, password) }.value
+        // The plain password is only sent when the name is not a shared account: Gist's own older accounts need it.
+        do { try await login(["username": username, "key": key].merging(username == "admin" ? ["password": password] : [:]) { a, _ in a }) }
+        catch let error as APIError where error.status == 401 { try await login(["username": username, "key": key, "password": password, "act": "old"]) }
+    }
+
+    private func login(_ fields: [String: String]) async throws {
         var request = URLRequest(url: base.appending(path: "login"))
         request.httpMethod = "POST"
         request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
         var allowed = CharacterSet.alphanumerics; allowed.insert(charactersIn: "-._~")
         let encode: (String) -> String = { $0.addingPercentEncoding(withAllowedCharacters: allowed) ?? "" }
-        request.httpBody = Data("username=\(encode(username))&password=\(encode(password))&next=%2F".utf8)
-        let (_, status) = try await send(request)
+        request.httpBody = Data((fields.map { "\($0.key)=\(encode($0.value))" } + ["next=%2F"]).joined(separator: "&").utf8)
+        let (data, status) = try await send(request)
         switch status {
         case 303 where hasCookie: return
         case 401: throw APIError(message: "用户名或密码不正确", status: 401)
-        case 429: throw APIError(message: "登录失败次数太多，请 15 分钟后再试", status: 429)
-        default: throw APIError(message: "登录没有成功，稍后再试", status: status)
+        default:
+            struct Failure: Decodable { var error: String? }
+            throw APIError(message: (try? JSONDecoder().decode(Failure.self, from: data))?.error ?? (status == 429 ? "登录失败次数太多，请 15 分钟后再试" : "登录没有成功，稍后再试"), status: status)
         }
     }
 }

@@ -1,6 +1,7 @@
 import Foundation
 
-struct Account: Codable, Equatable { var username: String; var isAdmin: Bool }
+/// `shared` accounts are the same as on 手迹; `login` is the name their password was made with.
+struct Account: Codable, Equatable { var username: String; var isAdmin: Bool; var shared: Bool?; var login: String?; var fixedPassword: Bool? }
 
 struct Article: Codable, Identifiable, Equatable, Hashable {
     var id: Int

@@ -6,8 +6,19 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
+// Shared accounts keep the password on the device: it is stretched here exactly as the sign-in page does.
+async function keyOf(name: string, pass: string) {
+  const encoder = new TextEncoder();
+  const key = await crypto.subtle.importKey("raw", encoder.encode(pass.normalize("NFKC")), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: encoder.encode(`shouji|${name.normalize("NFKC").trim().toLowerCase()}`), iterations: 600000 }, key, 256);
+  return [...new Uint8Array(bits)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+type Account = { username?: string; login?: string; shared?: boolean; fixedPassword?: boolean };
+
 export function AccountSection() {
-  const [username, setUsername] = useState("");
+  const [account, setAccount] = useState<Account>({});
+  const username = account.username ?? "";
   const [editing, setEditing] = useState(false);
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
@@ -17,7 +28,7 @@ export function AccountSection() {
 
   useEffect(() => {
     let alive = true;
-    fetch("/account").then((response) => response.ok ? response.json() as Promise<{ username?: string }> : null).then((data) => { if (alive && data?.username) setUsername(data.username); }).catch(() => {});
+    fetch("/account").then((response) => response.ok ? response.json() as Promise<Account> : null).then((data) => { if (alive && data?.username) setAccount(data); }).catch(() => {});
     return () => { alive = false; };
   }, []);
 
@@ -35,10 +46,10 @@ export function AccountSection() {
     if (next !== again) { setError("两次输入的新密码不一样"); return; }
     setSaving(true);
     try {
-      const response = await fetch("/account/password", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ current, next }) });
+      const response = await fetch("/account/password", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(account.shared ? { currentKey: await keyOf(account.login ?? username, current), nextKey: await keyOf(account.login ?? username, next) } : { current, next }) });
       const data = await response.json().catch(() => ({})) as { error?: string };
       if (!response.ok) { setError(data.error || "修改失败"); return; }
-      toast.success("密码已修改，其他设备需要重新登录");
+      toast.success(account.shared ? "密码已修改，手迹也用新密码" : "密码已修改，其他设备需要重新登录");
       setEditing(false);
       reset();
     } catch {
@@ -63,8 +74,8 @@ export function AccountSection() {
           </div>
         </form>
       ) : (
-        <div className="grid grid-cols-2 gap-2">
-          <Button variant="outline" className="h-11 rounded-xl" onClick={() => setEditing(true)}><KeyRound className="size-4" />修改密码</Button>
+        <div className={account.fixedPassword ? "grid gap-2" : "grid grid-cols-2 gap-2"}>
+          {!account.fixedPassword && <Button variant="outline" className="h-11 rounded-xl" onClick={() => setEditing(true)}><KeyRound className="size-4" />修改密码</Button>}
           <Button variant="outline" className="h-11 rounded-xl" asChild><a href="/logout"><LogOut className="size-4" />退出登录</a></Button>
         </div>
       )}

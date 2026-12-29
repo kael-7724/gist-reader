@@ -1,8 +1,10 @@
 package gist.core
 
 import android.content.SharedPreferences
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import okhttp3.Call
 import okhttp3.Callback
@@ -17,7 +19,10 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import java.io.IOException
 import java.io.InterruptedIOException
+import java.text.Normalizer
 import java.util.concurrent.TimeUnit
+import javax.crypto.SecretKeyFactory
+import javax.crypto.spec.PBEKeySpec
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
@@ -68,15 +73,30 @@ class Api(private val prefs: SharedPreferences, var base: String) {
     suspend inline fun <reified T> get(path: String): T = read(request("GET", path))
     suspend inline fun <reified B, reified T> send(method: String, path: String, body: B): T = read(request(method, path, json.encodeToString(body)))
 
+    /**
+     * Shared accounts are the ones from 手迹: the password goes through 600,000 rounds here and only the result is sent.
+     * The plain password follows only when the name is not a shared account: Gist's own older accounts need it.
+     */
     suspend fun login(username: String, password: String) {
-        val (_, status) = send(Request.Builder().url("$base/login").post(FormBody.Builder().add("username", username).add("password", password).add("next", "/").build()).build())
+        val key = withContext(Dispatchers.Default) { derive(username, password) }
+        try { login(mapOf("username" to username, "key" to key) + if (username == "admin") mapOf("password" to password) else emptyMap()) }
+        catch (e: ApiError) { if (e.status != 401) throw e; login(mapOf("username" to username, "key" to key, "password" to password, "act" to "old")) }
+    }
+    private suspend fun login(fields: Map<String, String>) {
+        val form = FormBody.Builder().apply { fields.forEach { (name, value) -> add(name, value) }; add("next", "/") }.build()
+        val (text, status) = send(Request.Builder().url("$base/login").post(form).build())
         when {
             status == 303 && hasSession -> return
             status == 401 -> throw ApiError("用户名或密码不正确", 401)
-            status == 429 -> throw ApiError("登录失败次数太多，请 15 分钟后再试", 429)
-            else -> throw ApiError("登录没有成功，稍后再试", status.coerceAtLeast(1))
+            else -> throw ApiError(runCatching { json.decodeFromString<Failure>(text).error }.getOrNull() ?: if (status == 429) "登录失败次数太多，请 15 分钟后再试" else "登录没有成功，稍后再试", status.coerceAtLeast(1))
         }
     }
-    companion object { private const val NAME = "gist_session" }
+    companion object {
+        private const val NAME = "gist_session"
+        fun derive(name: String, password: String): String {
+            fun plain(text: String) = Normalizer.normalize(text, Normalizer.Form.NFKC)
+            return SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(PBEKeySpec(plain(password).toCharArray(), "shouji|${plain(name).trim().lowercase()}".toByteArray(), 600_000, 256)).encoded.joinToString("") { "%02x".format(it) }
+        }
+    }
 }
 @Serializable class Empty

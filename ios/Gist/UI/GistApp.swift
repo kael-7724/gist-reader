@@ -103,7 +103,7 @@ struct LoginView: View {
                 }
                 .modifier(Shake(turns: CGFloat(shake)))
                 .offset(y: shown ? 0 : 18).opacity(shown ? 1 : 0)
-                Text("没有账号？找管理员要一个").font(.system(size: 12)).foregroundStyle(Color.soft).padding(.top, 34)
+                Text("用手迹的账号登录").font(.system(size: 12)).foregroundStyle(Color.soft).padding(.top, 34)
             }
             .foregroundStyle(Color.ink).frame(maxWidth: 360).padding(.horizontal, 28).padding(.top, 96).frame(maxWidth: .infinity)
         }

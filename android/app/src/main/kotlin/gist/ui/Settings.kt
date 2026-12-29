@@ -49,6 +49,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import gist.core.AI
+import gist.core.Api
 import gist.core.ApiError
 import gist.core.Ask
 import gist.core.Credentials
@@ -58,7 +59,9 @@ import gist.core.Provider
 import gist.core.SharedKey
 import gist.core.Store
 import kkpcenluv.gist.BuildConfig
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlin.math.roundToInt
 
@@ -102,7 +105,7 @@ private fun Home(store: Store, go: (Page) -> Unit) {
     LookPicker(store)
     Group(store.account?.username.orEmpty()) {
         if (store.account?.isAdmin == true) { Line("账号管理", Icons.users, arrow = true) { go(Page.admin) }; Rule() }
-        Line("修改密码", Icons.key, arrow = true) { go(Page.password) }; Rule()
+        if (store.account?.fixedPassword != true) { Line("修改密码", Icons.key, arrow = true) { go(Page.password) }; Rule() }
         Line("退出登录", Icons.logout) { store.ask = Ask("退出登录？", button = "退出", danger = true) { store.signOut() } }
     }
     Txt("Gist ${BuildConfig.VERSION_NAME}", Modifier.fillMaxWidth(), 13f, Ink.soft, align = androidx.compose.ui.text.style.TextAlign.Center)
@@ -183,7 +186,11 @@ private fun Password(store: Store, done: () -> Unit) {
     Group(note = message, error = true) { Row_ { Input(current, "当前密码") { current = it } }; Rule(); Row_ { Input(next, "新密码，至少 8 位") { next = it } }; Rule(); Row_ { Input(again, "再输一次") { again = it } } }
     Group(note = "改完之后，其他设备需要重新登录。") { Line("保存", enabled = current.isNotEmpty() && next.length >= 8 && again.isNotEmpty(), busy = busy) {
         if (next != again) { message = "两次输入的新密码不一样"; return@Line }
-        busy = true; message = ""; scope.launch { try { store.api.send<_, Empty>("POST", "/account/password", mapOf("current" to current, "next" to next)); store.say("密码已修改", "check"); done() } catch (e: ApiError) { message = e.message }; busy = false }
+        busy = true; message = ""; scope.launch { try {
+            val account = store.account; val name = account?.login ?: account?.username.orEmpty()
+            val body = if (account?.shared == true) withContext(Dispatchers.Default) { mapOf("currentKey" to Api.derive(name, current), "nextKey" to Api.derive(name, next)) } else mapOf("current" to current, "next" to next)
+            store.api.send<_, Empty>("POST", "/account/password", body); store.say(if (account?.shared == true) "密码已修改，手迹也用新密码" else "密码已修改", "check"); done()
+        } catch (e: ApiError) { message = e.message }; busy = false }
     } }
 }
 
@@ -199,7 +206,7 @@ private fun Admin(store: Store) {
         try {
             if (title != null) {
                 val made: Credentials = store.api.send("POST", "/admin/api", Order(action, username)); val site = store.api.base
-                ticket = title to "Gist 英语精读\n网址：$site\n用户名：${made.username}\n密码：${made.password}${if (action == "create") "（登录后请在设置里修改）" else ""}\n\n（可选）让 ChatGPT 每天自动导入文章用的连接地址，不要公开：\n$site/connector/${made.importToken}/mcp"; name = ""
+                ticket = title to "Gist 英语精读\n网址：$site\n用户名：${made.username}\n密码：${made.password}${if (action == "create") "（第一次在网页登录会让你换一个）" else ""}\n\n（可选）让 ChatGPT 每天自动导入文章用的连接地址，不要公开：\n$site/connector/${made.importToken}/mcp"; name = ""
             } else store.api.request("POST", "/admin/api", gist.core.json.encodeToString(Order(action, username)))
             load()
         } catch (e: ApiError) { message = e.message }; busy = false

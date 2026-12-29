@@ -76,7 +76,7 @@
       <input id="username" name="username" placeholder="用户名" aria-label="用户名" autocomplete="off" autocapitalize="none" spellcheck="false" required pattern="[a-z0-9_\-]{2,32}" title="2–32 位小写字母、数字、- 或 _">
       <button class="btn solid" type="submit">创建</button>
     </form>
-    <p class="note">小写字母、数字、- 和 _，2–32 位。初始密码和用户名相同。</p>
+    <p class="note">小写字母、数字、- 和 _，2–32 位。初始密码和用户名相同，第一次登录会让他换一个，之后手迹也用这个账号。</p>
     <p class="error" id="create-error" role="alert"></p>
   </section>
 
@@ -136,12 +136,12 @@ const sharedApi = (method, body) => call("/api/ai/shared", method, body);
 
 function share(user, title, created = false) {
   $("result-title").textContent = title;
-  $("result-note").textContent = created ? "把这段发给对方，提醒他登录后在「设置」里改密码。" : "把这段发给对方。密码只显示这一次，忘了可以再重置。";
+  $("result-note").textContent = created ? "把这段发给对方。第一次登录会让他换一个密码。" : "把这段发给对方。密码只显示这一次，忘了可以再重置。";
   $("result-text").textContent =
 `Gist 英语精读
 网址：${site}
 用户名：${user.username}
-密码：${user.password}${created ? "（登录后请在右上角「设置」里修改）" : ""}
+密码：${user.password}${created ? "（第一次登录会让你换一个）" : ""}
 
 （可选）让 ChatGPT 每天自动导入文章用的连接地址，不要公开：
 ${site}/connector/${user.importToken}/mcp`;
@@ -194,14 +194,15 @@ function render(users) {
     row.className = "user";
     row.innerHTML = '<div class="who"><div class="name"></div><div class="meta"></div></div>';
     row.querySelector(".name").textContent = user.username;
-    row.querySelector(".meta").textContent = user.createdAt.slice(0, 10);
+    row.querySelector(".meta").textContent = user.createdAt.slice(0, 10) + (user.shared ? "，和手迹同一个账号" : "，还没换成手迹账号");
     row.append(
       iconButton("reset", `重置 ${user.username} 的密码`, async () => {
+        if (user.shared) { if (await ask(`换 ${user.username} 的密码`, "他和手迹是同一个账号，密码在手迹的账号页里换。", "去手迹")) location.href = "https://shouji.kkpcenluv.fun/admin"; return; }
         if (!await ask(`重置 ${user.username} 的密码？`, "旧密码和已登录的设备会立即失效。", "重置")) return;
         try { share(await api({ action: "reset", username: user.username }), "密码已重置"); } catch (e) { failed(e); }
       }),
       iconButton("remove", `删除 ${user.username}`, async () => {
-        if (!await ask(`删除 ${user.username}？`, "对方将无法登录，他的文章和单词会一起永久删除，无法恢复。", "删除")) return;
+        if (!await ask(`删除 ${user.username}？`, user.shared ? "他在 Gist 的文章和单词会永久删除，无法恢复。手迹账号还在，要停用请到手迹的账号页。" : "对方将无法登录，他的文章和单词会一起永久删除，无法恢复。", "删除")) return;
         try { await api({ action: "delete", username: user.username }); load(); } catch (e) { failed(e); }
       }),
     );

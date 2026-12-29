@@ -11,6 +11,15 @@ function adminName(env) {
 function adminPassword(env) {
   return typeof env.ADMIN_PASSWORD === "string" && env.ADMIN_PASSWORD ? env.ADMIN_PASSWORD : env.GIST_PASSWORD;
 }
+// Shared accounts. When the ACCOUNTS binding exists (the 手迹 Worker's "Accounts" entrypoint), people sign in with
+// their 手迹 account and one sign-in covers every site on the domain. Its token arrives in the domain-wide cookie
+// (browsers) or wrapped as "v3.<token>" in gist_session (the phone and tablet apps, which only know that cookie).
+// Accounts made here before that keep working and are moved over the next time their owner signs in.
+// Without the binding everything below falls back to Gist's own accounts.
+const sharedCookie = "__Secure-kk";
+const sharedDomain = "kkpcenluv.fun";
+const tokenPattern = /^[0-9a-f]{64}$/;
+const keyPattern = /^[0-9a-f]{64}$/;
 const adminOwnerId = "gist-selfhost-owner";
 const sessionCookie = "gist_session";
 // Remember a signed-in device for one year. Changing a password signs that account out everywhere.
@@ -50,10 +59,14 @@ function readCookie(request, name) {
   return null;
 }
 
+function shapeUser(row) {
+  return row && { username: row.username, ownerId: row.owner_id, salt: row.password_salt, hash: row.password_hash, kkUid: row.kk_uid ?? null, kkName: row.kk_name ?? null, kkVer: row.kk_ver ?? null };
+}
+
 async function findUser(env, username) {
   if (!usernamePattern.test(username) || username === adminName(env)) return null;
-  return env.DB.prepare("SELECT username, owner_id AS ownerId, password_salt AS salt, password_hash AS hash FROM self_host_users WHERE username = ?")
-    .bind(username).first();
+  return env.DB.prepare("SELECT * FROM self_host_users WHERE username = ?")
+    .bind(username).first().then(shapeUser);
 }
 
 // Once the owner changes their password on the site, it is kept (salted and hashed) in the database
@@ -73,14 +86,76 @@ function userAccount(row) {
   return { username: row.username, ownerId: row.ownerId, isAdmin: false, secret: row.hash };
 }
 
+// Remembered for a minute per isolate, so opening a page does not ask once per request.
+const remembered = new Map();
+async function remember(key, load, keep = 60_000) {
+  const known = remembered.get(key);
+  if (known && known.till > Date.now()) return known.value;
+  const value = await load();
+  if (remembered.size > 1000) remembered.clear();
+  if (value) remembered.set(key, { value, till: Date.now() + keep });
+  else remembered.delete(key);
+  return value;
+}
+
+// An account that moved to 手迹 stops accepting its old Gist password and sessions once the password changes there,
+// or when the account is switched off or removed.
+async function stillCurrent(env, row) {
+  if (!row.kkUid || !env.ACCOUNTS) return true;
+  const state = await remember(`state:${row.kkName}`, () => env.ACCOUNTS.state(row.kkName)).catch(() => undefined);
+  if (state === undefined) return true; // the account service is briefly unreachable
+  return Boolean(state && !state.off && state.uid === row.kkUid && state.ver === row.kkVer);
+}
+
+function sharedToken(request) {
+  const wrapped = /^v3\.([0-9a-f]{64})$/.exec(readCookie(request, sessionCookie) ?? "")?.[1];
+  const wide = readCookie(request, sharedCookie);
+  return wrapped ?? (wide && tokenPattern.test(wide) ? wide : null);
+}
+
+// Who the token belongs to, and that person's Gist library. `pending` means: signed in, but new to Gist.
+async function accountFromShared(env, token) {
+  const me = await remember(`me:${token}`, () => env.ACCOUNTS.me(token));
+  if (!me) return null;
+  if (me.admin) return { ...await adminAccount(env), shared: token };
+  const row = shapeUser(await env.DB.prepare("SELECT * FROM self_host_users WHERE kk_uid = ?").bind(me.uid).first());
+  if (!row) return { username: me.show || me.name, pending: me, shared: token };
+  if (!(row.kkVer >= me.ver)) await env.DB.prepare("UPDATE self_host_users SET kk_ver = ?, password_hash = ? WHERE kk_uid = ?").bind(me.ver, `moved:${randomUUID()}`, me.uid).run();
+  return { ...userAccount(row), login: me.name, shared: token };
+}
+
+async function unclaimedAccounts(env) {
+  return Boolean(await env.DB.prepare("SELECT 1 FROM self_host_users WHERE kk_uid IS NULL LIMIT 1").first());
+}
+
+async function startLibrary(env, me) {
+  const name = me.show || me.name;
+  const add = (username) => env.DB.prepare(
+    "INSERT INTO self_host_users (username, owner_id, password_salt, password_hash, import_token, kk_uid, kk_name, kk_ver) VALUES (?, ?, '-', ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING RETURNING username",
+  ).bind(username, `gist-user:${randomUUID()}`, `moved:${randomUUID()}`, randomBytes(32).toString("base64url"), me.uid, me.name, me.ver).first();
+  // An old account may still hold the plain name; the display name then gets a short suffix.
+  if (!await add(name.toLowerCase())) await add(`${name.toLowerCase()}-${me.uid.slice(0, 4)}`);
+}
+
+function linkAccount(env, row, me, keepPassword) {
+  return env.DB.prepare(`UPDATE self_host_users SET kk_uid = ?, kk_name = ?, kk_ver = ?${keepPassword ? "" : ", password_hash = ?"} WHERE username = ? AND kk_uid IS NULL RETURNING username`)
+    .bind(...[me.uid, me.name, me.ver, ...(keepPassword ? [] : [`moved:${randomUUID()}`]), row.username]).first();
+}
+
 async function accountFromSession(request, env) {
+  const token = env.ACCOUNTS ? sharedToken(request) : null;
+  if (token) {
+    const account = await accountFromShared(env, token);
+    if (account) return account;
+  }
   const value = readCookie(request, sessionCookie);
   if (!value) return null;
   const match = /^v2\.([a-z0-9_-]{2,32})\.[A-Za-z0-9_-]+$/.exec(value);
   if (!match) return null;
-  const account = match[1] === adminName(env) ? await adminAccount(env) : await findUser(env, match[1]).then((row) => row && userAccount(row));
-  if (!account) return null;
-  return safeEqual(Buffer.from(value), Buffer.from(sessionToken(env, account.username, account.secret))) ? account : null;
+  const row = match[1] === adminName(env) ? null : await findUser(env, match[1]);
+  const account = match[1] === adminName(env) ? await adminAccount(env) : row && userAccount(row);
+  if (!account || !safeEqual(Buffer.from(value), Buffer.from(sessionToken(env, account.username, account.secret)))) return null;
+  return !row || await stillCurrent(env, row) ? account : null;
 }
 
 async function accountFromBasic(request, env) {
@@ -105,7 +180,8 @@ async function accountFromPassword(env, rawUsername, password) {
   }
   const row = await findUser(env, username);
   if (!row) return null;
-  return safeEqual(Buffer.from(hashPassword(row.salt, password)), Buffer.from(row.hash)) ? userAccount(row) : null;
+  if (!safeEqual(Buffer.from(hashPassword(row.salt, password)), Buffer.from(row.hash)) || !await stillCurrent(env, row)) return null;
+  return { ...userAccount(row), row };
 }
 
 const FAILURE_LIMIT = 10;
@@ -147,7 +223,7 @@ function ownerHeaders(headers, account) {
     if (name.startsWith("oai-authenticated-")) headers.delete(name);
   }
   headers.set("oai-authenticated-user-id", account.ownerId);
-  headers.set("oai-authenticated-user-email", `${account.username}@gist.local`);
+  headers.set("oai-authenticated-user-email", `${/^[\w.-]+$/.test(account.username) ? account.username : "reader"}@gist.local`);
   return headers;
 }
 
@@ -215,13 +291,14 @@ async function handleAdminApi(request, env) {
   const username = typeof body?.username === "string" ? body.username.trim().toLowerCase() : "";
 
   if (action === "list") {
-    const { results } = await env.DB.prepare("SELECT username, created_at AS createdAt FROM self_host_users ORDER BY created_at, username").all();
+    const { results } = await env.DB.prepare("SELECT username, created_at AS createdAt, kk_uid IS NOT NULL AS shared FROM self_host_users ORDER BY created_at, username").all();
     return jsonResponse({ users: results });
   }
-  if (!usernamePattern.test(username)) return jsonResponse({ error: "用户名只能用小写字母、数字、- 和 _，2–32 位" }, 400);
+  if (action !== "delete" && !usernamePattern.test(username)) return jsonResponse({ error: "用户名只能用小写字母、数字、- 和 _，2–32 位" }, 400);
   if (username === adminName(env)) return jsonResponse({ error: "这个用户名是你自己的，不能使用" }, 400);
 
   if (action === "create") {
+    if (env.ACCOUNTS && await env.ACCOUNTS.state(username)) return jsonResponse({ error: "手迹里已经有这个账号了，让他直接用它登录 Gist" }, 409);
     // New accounts start with the username as the password; the friend changes it in Settings after signing in.
     const { password, salt, hash } = await newCredentials(env, username);
     const importToken = randomBytes(32).toString("base64url");
@@ -233,6 +310,7 @@ async function handleAdminApi(request, env) {
     return jsonResponse({ username, password, importToken }, 201);
   }
   if (action === "reset") {
+    if ((await findUser(env, username))?.kkUid) return jsonResponse({ error: `这个账号和手迹是同一个，密码在 shouji.${sharedDomain}/admin 里换` }, 409);
     const { password, salt, hash } = await newCredentials(env);
     const updated = await env.DB.prepare("UPDATE self_host_users SET password_salt = ?, password_hash = ? WHERE username = ? RETURNING import_token AS importToken")
       .bind(salt, hash, username).first();
@@ -254,8 +332,19 @@ async function handleAdminApi(request, env) {
 async function handlePasswordChange(request, env, account, url) {
   if (await tooManyFailures(env, request)) return jsonResponse({ error: "尝试次数太多，请 15 分钟后再试" }, 429);
   const body = await request.json().catch(() => null);
+  if (account.shared) {
+    if (account.isAdmin) return jsonResponse({ error: "管理员的密码和手迹是同一个，在 Cloudflare 里改" }, 403);
+    if (!keyPattern.test(body?.currentKey ?? "") || !keyPattern.test(body?.nextKey ?? "")) return jsonResponse({ error: "这个版本太旧了，请更新 App，或者在网页里改密码" }, 400);
+    const wrapped = wrapsToken(request);
+    const made = await env.ACCOUNTS.password({ token: account.shared, old: body.currentKey, key: body.nextKey, app: wrapped });
+    if (made.error) return jsonResponse({ error: made.error === "原来的密码不对" ? "当前密码不正确" : made.error }, made.status === 401 ? 403 : made.status);
+    remembered.clear();
+    await env.DB.prepare("UPDATE self_host_users SET kk_ver = ?, password_hash = ? WHERE kk_uid = ?").bind(made.ver, `moved:${randomUUID()}`, made.uid).run();
+    return withCookies(jsonResponse({ ok: true }), sharedCookies(made.token, url, wrapped));
+  }
   const current = typeof body?.current === "string" ? body.current : "";
   const next = typeof body?.next === "string" ? body.next : "";
+  if (!account.isAdmin && (await findUser(env, account.username))?.kkUid) return jsonResponse({ error: "这个账号和手迹是同一个了，请重新登录后再改密码" }, 409);
   if (!await accountFromPassword(env, account.username, current)) {
     await recordFailure(env, request);
     return jsonResponse({ error: "当前密码不正确" }, 403);
@@ -267,7 +356,7 @@ async function handlePasswordChange(request, env, account, url) {
   if (account.isAdmin) {
     await env.DB.prepare("INSERT INTO self_host_settings (key, value) VALUES ('admin_password', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").bind(`${salt}:${hash}`).run();
   } else {
-    await env.DB.prepare("UPDATE self_host_users SET password_salt = ?, password_hash = ? WHERE username = ?").bind(salt, hash, account.username).run();
+    await env.DB.prepare("UPDATE self_host_users SET password_salt = ?, password_hash = ? WHERE username = ? AND kk_uid IS NULL").bind(salt, hash, account.username).run();
   }
   await clearFailures(env, request);
   // Other devices are signed out (their sessions were signed with the old password); this one stays signed in.
@@ -279,6 +368,96 @@ async function handlePasswordChange(request, env, account, url) {
 function sessionCookieValue(env, account, url) {
   const secure = url.protocol === "https:" ? "; Secure" : "";
   return `${sessionCookie}=${sessionToken(env, account.username, account.secret)}; Path=/; Max-Age=${sessionMaxAge}; HttpOnly; SameSite=Lax${secure}`;
+}
+
+function wrapsToken(request) {
+  return (readCookie(request, sessionCookie) ?? "").startsWith("v3.") || /^GistApp\//.test(request.headers.get("User-Agent") ?? "");
+}
+
+function sharedCookies(token, url, wrapped) {
+  const secure = url.protocol === "https:" ? "; Secure" : "";
+  const rest = `Path=/; Max-Age=${sessionMaxAge}; HttpOnly; SameSite=Lax${secure}`;
+  if (wrapped) return [`${sessionCookie}=v3.${token}; ${rest}`];
+  const domain = url.hostname === sharedDomain || url.hostname.endsWith(`.${sharedDomain}`) ? `Domain=${sharedDomain}; ` : "";
+  return [`${sharedCookie}=${token}; ${domain}Path=/; Max-Age=${sessionMaxAge}; HttpOnly; SameSite=Lax; Secure`, `${sessionCookie}=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax${secure}`];
+}
+
+function clearedCookies(url) {
+  const secure = url.protocol === "https:" ? "; Secure" : "";
+  const domain = url.hostname.endsWith(`.${sharedDomain}`) ? `Domain=${sharedDomain}; ` : "";
+  return [`${sessionCookie}=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax${secure}`, `${sharedCookie}=; ${domain}Path=/; Max-Age=0; HttpOnly; SameSite=Lax; Secure`];
+}
+
+function withCookies(response, cookies) {
+  for (const cookie of cookies) response.headers.append("Set-Cookie", cookie);
+  return response;
+}
+
+// The sign-in page and the apps talk to this. Passwords for shared accounts are stretched on the device
+// and arrive as `key`; the plain password is sent only to check an account that was made on Gist itself.
+//   in     sign in with a shared account
+//   old    sign in with an account made here; moves it over when its name is free
+//   renew  the same, for passwords too weak to move: sets a new one on the way
+//   link   signed in with a shared account, attach the library of an older Gist account
+//   start  signed in with a shared account, begin with an empty library
+async function handleSignIn(request, env, url, body, account) {
+  const app = wrapsToken(request);
+  const { act, name = "", key = "", pass = "", newKey = "" } = body ?? {};
+  if ([act, name, key, pass, newKey].some((value) => typeof value !== "string" || value.length > 200)) return jsonResponse({ error: "请求不对" }, 400);
+  const enter = async (made) => {
+    const pending = !made.admin && (await accountFromShared(env, made.token))?.pending;
+    if (pending) {
+      if (!await unclaimedAccounts(env)) await startLibrary(env, pending);
+      else if (app) return jsonResponse({ error: `第一次用这个账号，先在浏览器打开 ${url.host} 登录一次` }, 409);
+      else return withCookies(jsonResponse({ step: "first", name: pending.show || pending.name }), sharedCookies(made.token, url, false));
+    }
+    return withCookies(jsonResponse({ ok: true }), sharedCookies(made.token, url, app));
+  };
+
+  if (act === "in") {
+    const made = await env.ACCOUNTS.login({ name, key, pass, app, ip: request.headers.get("CF-Connecting-IP") ?? undefined });
+    if (made.error) return jsonResponse({ error: made.status === 401 ? "用户名或密码不正确" : made.error }, made.status);
+    return enter(made);
+  }
+  if (act === "start") {
+    if (!account?.pending) return jsonResponse({ ok: true });
+    await startLibrary(env, account.pending);
+    return jsonResponse({ ok: true });
+  }
+
+  if (await tooManyFailures(env, request)) return jsonResponse({ error: "登录失败次数太多，请 15 分钟后再试" }, 429);
+  const wrong = async () => { await recordFailure(env, request); await new Promise((resolve) => setTimeout(resolve, 700)); return jsonResponse({ error: "用户名或密码不正确" }, 401); };
+  // The owner's name here differs from the one on 手迹; the shared password works with either.
+  if (act === "old" && name.trim().toLowerCase() === adminName(env)) {
+    const made = await env.ACCOUNTS.login({ name: "admin", pass, app, ip: request.headers.get("CF-Connecting-IP") ?? undefined });
+    if (!made.error) return enter(made);
+  }
+  const legacy = await accountFromPassword(env, name, pass);
+  if (!legacy) return wrong();
+  await clearFailures(env, request);
+
+  if (act === "link") {
+    if (!account?.pending) return jsonResponse({ error: "请先登录" }, 401);
+    if (legacy.isAdmin || legacy.row.kkUid) return jsonResponse({ error: "这个账号已经接到别的账号上了" }, 409);
+    if (!await linkAccount(env, legacy.row, account.pending, false)) return jsonResponse({ error: "这个账号已经接到别的账号上了" }, 409);
+    return jsonResponse({ ok: true });
+  }
+  if (!["old", "renew"].includes(act)) return jsonResponse({ error: "请求不对" }, 400);
+
+  if (!legacy.isAdmin && !legacy.row.kkUid) {
+    const free = legacy.username.length <= 24 && !await env.ACCOUNTS.state(legacy.username);
+    const weak = pass.length < 8 || pass.toLowerCase() === legacy.username;
+    if (free && weak && act === "old" && !app) return jsonResponse({ step: "renew" });
+    const strong = act === "renew" ? newKey : weak ? "" : key;
+    if (free && keyPattern.test(strong)) {
+      const made = await env.ACCOUNTS.adopt({ name: legacy.username, key: strong, app });
+      if (!made.error) {
+        await linkAccount(env, legacy.row, { uid: made.uid, name: legacy.username, ver: made.ver }, act === "old");
+        return withCookies(jsonResponse({ ok: true }), sharedCookies(made.token, url, app));
+      }
+    }
+  }
+  return withCookies(jsonResponse({ ok: true }), [sessionCookieValue(env, legacy, url)]);
 }
 
 function withSession(response, env, account, url, viaBasic) {
@@ -300,8 +479,12 @@ function themeOf(request) {
   return /(?:^|;\s*)gist_theme=light(?:;|$)/.test(request.headers.get("cookie") || "") ? "light" : "dark";
 }
 
-function loginResponse({ next = "/", username = "", error = "", theme = "dark" }, status = 200) {
+function loginResponse({ next = "/", username = "", error = "", theme = "dark", shared = false, first = "" }, status = 200) {
+  const nonce = randomBytes(16).toString("base64");
   const html = loginPage
+    .replaceAll("{{NONCE}}", nonce)
+    .replace("{{SHARED}}", shared ? "1" : "")
+    .replace("{{FIRST}}", () => escapeHtml(first))
     .replace("{{THEME}}", theme === "light" ? "light" : "dark")
     .replace("{{NEXT}}", escapeHtml(next))
     .replace("{{USERNAME}}", escapeHtml(username))
@@ -311,7 +494,7 @@ function loginResponse({ next = "/", username = "", error = "", theme = "dark" }
   return privateResponse(html, status, {
     "Content-Type": "text/html; charset=utf-8",
     "X-Frame-Options": "DENY",
-    "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
+    "Content-Security-Policy": `default-src 'none'; script-src 'nonce-${nonce}'; connect-src 'self'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`,
   });
 }
 
@@ -355,13 +538,19 @@ export default {
     }
 
     if (url.pathname === "/logout") {
-      const secure = url.protocol === "https:" ? "; Secure" : "";
-      return redirect("/login", `${sessionCookie}=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax${secure}`);
+      if (account?.shared) { remembered.delete(`me:${account.shared}`); await env.ACCOUNTS.out(account.shared).catch(() => undefined); }
+      return withCookies(redirect("/login"), clearedCookies(url));
     }
     if (url.pathname === "/login") {
       if (request.method === "POST") {
         if (isCrossSiteWrite(request, url)) return privateResponse("Cross-origin writes are not allowed.", 403);
         const form = await request.formData().catch(() => null);
+        // The apps send the stretched password first, and the plain one only if that is not a shared account.
+        if (env.ACCOUNTS && form?.get("key")) {
+          const field = (name) => String(form.get(name) ?? "");
+          const answer = await handleSignIn(request, env, url, { act: field("act") || "in", name: field("username"), key: field("key"), pass: field("password") }, account);
+          return answer.status === 200 ? withCookies(redirect("/"), answer.headers.getSetCookie()) : answer;
+        }
         const next = safeNext(form?.get("next"));
         const username = String(form?.get("username") ?? "").trim().slice(0, 64);
         if (await tooManyFailures(env, request)) return loginResponse({ next, username, error: "登录失败次数太多，请 15 分钟后再试", theme: themeOf(request) }, 429);
@@ -374,8 +563,24 @@ export default {
         await clearFailures(env, request);
         return redirect(next, sessionCookieValue(env, signedIn, url));
       }
-      if (account) return redirect(safeNext(url.searchParams.get("next")));
-      return loginResponse({ next: safeNext(url.searchParams.get("next")), theme: themeOf(request) });
+      const page = { next: safeNext(url.searchParams.get("next")), theme: themeOf(request), shared: Boolean(env.ACCOUNTS) };
+      if (account?.pending && await unclaimedAccounts(env)) return loginResponse({ ...page, first: account.username });
+      if (account?.pending) await startLibrary(env, account.pending);
+      if (account) return redirect(page.next);
+      return loginResponse(page);
+    }
+    if (url.pathname === "/login/api" && request.method === "POST" && env.ACCOUNTS) {
+      if (isCrossSiteWrite(request, url)) return privateResponse("Cross-origin writes are not allowed.", 403);
+      return handleSignIn(request, env, url, await request.json().catch(() => null), account);
+    }
+    if (account?.pending) {
+      // Signed in on another site and opening Gist for the first time.
+      if (await unclaimedAccounts(env)) {
+        if (wantsPage(request)) return redirect(`/login?next=${encodeURIComponent(url.pathname + url.search)}`);
+        return jsonResponse({ error: "请先登录" }, 401);
+      }
+      await startLibrary(env, account.pending);
+      account = await accountFromShared(env, account.shared);
     }
 
     if (!account) {
@@ -387,7 +592,7 @@ export default {
     }
 
     if (url.pathname === "/account" && request.method === "GET") {
-      return withSession(jsonResponse({ username: account.username, isAdmin: account.isAdmin }), env, account, url, viaBasic);
+      return withSession(jsonResponse({ username: account.username, isAdmin: account.isAdmin, shared: Boolean(account.shared), login: account.login, fixedPassword: Boolean(account.shared && account.isAdmin) }), env, account, url, viaBasic);
     }
     if (url.pathname === "/account/password" && request.method === "POST") {
       return handlePasswordChange(request, env, account, url);
@@ -409,7 +614,7 @@ export default {
     const otherCookies = (request.headers.get("Cookie") ?? "")
       .split(";")
       .map((part) => part.trim())
-      .filter((part) => part && !part.startsWith(`${sessionCookie}=`));
+      .filter((part) => part && !part.startsWith(`${sessionCookie}=`) && !part.startsWith(`${sharedCookie}=`));
     if (otherCookies.length) headers.set("Cookie", otherCookies.join("; "));
     else headers.delete("Cookie");
     ownerHeaders(headers, account);

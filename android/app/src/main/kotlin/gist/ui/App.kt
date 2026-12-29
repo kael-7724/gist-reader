@@ -408,7 +408,7 @@ private fun Login(store: Store) {
                 Box(Modifier.fillMaxWidth().heightIn(min = 20.dp), Alignment.Center) { Txt(error, size = 13f, color = Ink.alarm) }
                 SolidButton("登录", Modifier.fillMaxWidth(), name.isNotBlank() && password.isNotEmpty(), busy) { go() }
             }
-            Txt("没有账号？找管理员要一个", Modifier.padding(top = 32.dp), 12f, Ink.soft)
+            Txt("用手迹的账号登录", Modifier.padding(top = 32.dp), 12f, Ink.soft)
         } }
     }
 }

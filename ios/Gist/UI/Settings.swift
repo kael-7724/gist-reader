@@ -14,7 +14,7 @@ struct SettingsScreen: View {
                 Section { Picker(selection: $appearance) { ForEach(Appearance.allCases) { Text($0.name).tag($0) } } label: { Label("外观", systemImage: "circle.lefthalf.filled") } }
                 Section {
                     if store.account?.isAdmin == true { NavigationLink { AdminScreen() } label: { row("账号管理", "person.2", "") } }
-                    NavigationLink { PasswordScreen() } label: { row("修改密码", "key", "") }
+                    if store.account?.fixedPassword != true { NavigationLink { PasswordScreen() } label: { row("修改密码", "key", "") } }
                     Button { leaving = true } label: { Label("退出登录", systemImage: "rectangle.portrait.and.arrow.right") }
                 } header: { Text(store.account?.username ?? "") }
                 Section {} footer: { Text("Gist \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")").frame(maxWidth: .infinity) }
@@ -122,7 +122,14 @@ struct PasswordScreen: View {
     private func save() {
         guard next == again else { message = "两次输入的新密码不一样"; return }
         busy = true; message = ""
-        Task { do { let _: Empty = try await store.api.send("POST", "/account/password", ["current": current, "next": next]); store.say("密码已修改", symbol: "checkmark"); dismiss() } catch { message = error.localizedDescription }; busy = false }
+        Task { do {
+            var body = ["current": current, "next": next]
+            if let account = store.account, account.shared == true {
+                let (name, old, new) = (account.login ?? account.username, current, next)
+                body = await Task.detached { ["currentKey": API.derive(name, old), "nextKey": API.derive(name, new)] }.value
+            }
+            let _: Empty = try await store.api.send("POST", "/account/password", body); store.say(store.account?.shared == true ? "密码已修改，手迹也用新密码" : "密码已修改", symbol: "checkmark"); dismiss()
+        } catch { message = error.localizedDescription }; busy = false }
     }
 }
 
@@ -177,7 +184,7 @@ struct AdminScreen: View {
                 if let title {
                     let made: Credentials = try await store.api.send("POST", "/admin/api", Order(action: action, username: username))
                     let site = store.api.base.absoluteString
-                    withAnimation { ticket = (title, "Gist 英语精读\n网址：\(site)\n用户名：\(made.username)\n密码：\(made.password)\(action == "create" ? "（登录后请在设置里修改）" : "")\n\n（可选）让 ChatGPT 每天自动导入文章用的连接地址，不要公开：\n\(site)/connector/\(made.importToken)/mcp") }
+                    withAnimation { ticket = (title, "Gist 英语精读\n网址：\(site)\n用户名：\(made.username)\n密码：\(made.password)\(action == "create" ? "（第一次在网页登录会让你换一个）" : "")\n\n（可选）让 ChatGPT 每天自动导入文章用的连接地址，不要公开：\n\(site)/connector/\(made.importToken)/mcp") }
                     name = ""
                 } else { let _: Empty = try await store.api.send("POST", "/admin/api", Order(action: action, username: username)) }
                 await load()

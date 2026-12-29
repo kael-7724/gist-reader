@@ -9,6 +9,8 @@
   "no_bundle": true,
   "rules": [{ "type": "ESModule", "globs": ["**/*.js", "**/*.mjs"] }],
   "assets": { "directory": "dist/client" },
+  // Optional: share accounts with another Worker that exports an "Accounts" entrypoint (see self-host/worker.mjs).
+  // "services": [{ "binding": "ACCOUNTS", "service": "shouji", "entrypoint": "Accounts" }],
   "d1_databases": [
     {
       "binding": "DB",

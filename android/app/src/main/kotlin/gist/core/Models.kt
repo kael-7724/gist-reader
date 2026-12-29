@@ -9,7 +9,7 @@ import java.time.temporal.ChronoUnit
 
 val json = Json { ignoreUnknownKeys = true; explicitNulls = false; coerceInputValues = true; encodeDefaults = true }
 
-@Serializable data class Account(val username: String, val isAdmin: Boolean = false)
+@Serializable data class Account(val username: String, val isAdmin: Boolean = false, val shared: Boolean = false, val login: String? = null, val fixedPassword: Boolean = false)
 @Serializable data class Article(val id: Int, val title: String, val shortTitle: String? = null, val content: String, val createdAt: String = "") {
     val label get() = shortTitle?.trim().orEmpty().ifEmpty { title }
     companion object {
