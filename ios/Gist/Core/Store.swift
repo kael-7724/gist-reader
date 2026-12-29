@@ -68,8 +68,9 @@ final class Store {
         if phase == .starting { phase = account == nil ? .signedOut : .ready }
     }
 
-    func signIn(_ username: String, _ password: String) async throws {
-        try await api.login(username: username, password: password)
+    /// With an invite code this makes the account first.
+    func signIn(_ username: String, _ password: String, code: String? = nil) async throws {
+        if let code { try await api.register(username: username, password: password, code: code) } else { try await api.login(username: username, password: password) }
         account = try await api.get("/account")
         phase = .ready
         await refresh()

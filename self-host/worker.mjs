@@ -396,14 +396,15 @@ function withCookies(response, cookies) {
 // The sign-in page and the apps talk to this. Passwords for shared accounts are stretched on the device
 // and arrive as `key`; the plain password is sent only to check an account that was made on Gist itself.
 //   in     sign in with a shared account
+//   join   make a shared account; the invite code is all it takes
 //   old    sign in with an account made here; moves it over when its name is free
 //   renew  the same, for passwords too weak to move: sets a new one on the way
 //   link   signed in with a shared account, attach the library of an older Gist account
 //   start  signed in with a shared account, begin with an empty library
 async function handleSignIn(request, env, url, body, account) {
   const app = wrapsToken(request);
-  const { act, name = "", key = "", pass = "", newKey = "" } = body ?? {};
-  if ([act, name, key, pass, newKey].some((value) => typeof value !== "string" || value.length > 200)) return jsonResponse({ error: "请求不对" }, 400);
+  const { act, name = "", key = "", pass = "", newKey = "", code = "" } = body ?? {};
+  if ([act, name, key, pass, newKey, code].some((value) => typeof value !== "string" || value.length > 200)) return jsonResponse({ error: "请求不对" }, 400);
   const enter = async (made) => {
     const pending = !made.admin && (await accountFromShared(env, made.token))?.pending;
     if (pending) {
@@ -416,8 +417,18 @@ async function handleSignIn(request, env, url, body, account) {
 
   if (act === "in") {
     const made = await env.ACCOUNTS.login({ name, key, pass, app, ip: request.headers.get("CF-Connecting-IP") ?? undefined });
-    if (made.error) return jsonResponse({ error: made.status === 401 ? "用户名或密码不正确" : made.error }, made.status);
+    if (made.error) return jsonResponse({ error: made.status === 401 ? "账号或密码不对" : made.error }, made.status);
     return enter(made);
+  }
+  if (act === "join") {
+    // The name may belong to someone whose older Gist account has not moved over yet.
+    const taken = await findUser(env, name.normalize("NFKC").trim().toLowerCase());
+    if (taken && !taken.kkUid) return jsonResponse({ error: "这个账号名有人用了。如果是你以前的 Gist 账号，直接登录就行" }, 409);
+    const made = await env.ACCOUNTS.register({ name, key, code, app, ip: request.headers.get("CF-Connecting-IP") ?? undefined });
+    if (made.error) return jsonResponse({ error: made.error }, made.status);
+    const { pending } = await accountFromShared(env, made.token);
+    if (pending) await startLibrary(env, pending);
+    return withCookies(jsonResponse({ ok: true }), sharedCookies(made.token, url, app));
   }
   if (act === "start") {
     if (!account?.pending) return jsonResponse({ ok: true });
@@ -426,7 +437,7 @@ async function handleSignIn(request, env, url, body, account) {
   }
 
   if (await tooManyFailures(env, request)) return jsonResponse({ error: "登录失败次数太多，请 15 分钟后再试" }, 429);
-  const wrong = async () => { await recordFailure(env, request); await new Promise((resolve) => setTimeout(resolve, 700)); return jsonResponse({ error: "用户名或密码不正确" }, 401); };
+  const wrong = async () => { await recordFailure(env, request); await new Promise((resolve) => setTimeout(resolve, 700)); return jsonResponse({ error: "账号或密码不对" }, 401); };
   // The owner's name here differs from the one on 手迹; the shared password works with either.
   if (act === "old" && name.trim().toLowerCase() === adminName(env)) {
     const made = await env.ACCOUNTS.login({ name: "admin", pass, app, ip: request.headers.get("CF-Connecting-IP") ?? undefined });
@@ -548,7 +559,7 @@ export default {
         // The apps send the stretched password first, and the plain one only if that is not a shared account.
         if (env.ACCOUNTS && form?.get("key")) {
           const field = (name) => String(form.get(name) ?? "");
-          const answer = await handleSignIn(request, env, url, { act: field("act") || "in", name: field("username"), key: field("key"), pass: field("password") }, account);
+          const answer = await handleSignIn(request, env, url, { act: field("act") || "in", name: field("username"), key: field("key"), pass: field("password"), code: field("code") }, account);
           return answer.status === 200 ? withCookies(redirect("/"), answer.headers.getSetCookie()) : answer;
         }
         const next = safeNext(form?.get("next"));
@@ -558,7 +569,7 @@ export default {
         if (!signedIn) {
           await recordFailure(env, request);
           await new Promise((resolve) => setTimeout(resolve, 700));
-          return loginResponse({ next, username, error: "用户名或密码不正确", theme: themeOf(request) }, 401);
+          return loginResponse({ next, username, error: "账号或密码不对", theme: themeOf(request) }, 401);
         }
         await clearFailures(env, request);
         return redirect(next, sessionCookieValue(env, signedIn, url));

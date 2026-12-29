@@ -84,6 +84,9 @@ struct LoginView: View {
     @Environment(Store.self) private var store
     @State private var username = ""
     @State private var password = ""
+    @State private var again = ""
+    @State private var code = ""
+    @State private var joining = false
     @State private var error = ""
     @State private var busy = false
     @State private var shown = false
@@ -96,25 +99,34 @@ struct LoginView: View {
                     .scaleEffect(shown ? 1 : 1.5).opacity(shown ? 1 : 0).padding(.bottom, 14)
                 Text("Gist").font(.serif(34)).padding(.bottom, 44)
                 VStack(spacing: 12) {
-                    TextField("用户名", text: $username).textContentType(.username).textInputAutocapitalization(.never).autocorrectionDisabled().focused($focus, equals: 0).submitLabel(.next).onSubmit { focus = 1 }.field().accessibilityIdentifier("username")
-                    SecureField("密码", text: $password).textContentType(.password).focused($focus, equals: 1).submitLabel(.go).onSubmit(signIn).field().accessibilityIdentifier("password")
+                    TextField(joining ? "给自己起个账号名" : "账号", text: $username).textContentType(.username).textInputAutocapitalization(.never).autocorrectionDisabled().focused($focus, equals: 0).submitLabel(.next).onSubmit { focus = 1 }.field().accessibilityIdentifier("username")
+                    SecureField(joining ? "密码，至少 8 位" : "密码", text: $password).textContentType(joining ? .newPassword : .password).focused($focus, equals: 1).submitLabel(joining ? .next : .go).onSubmit { if joining { focus = 2 } else { signIn() } }.field().accessibilityIdentifier("password")
+                    if joining {
+                        SecureField("再输一遍密码", text: $again).textContentType(.newPassword).focused($focus, equals: 2).submitLabel(.next).onSubmit { focus = 3 }.field().accessibilityIdentifier("again")
+                        TextField("邀请码", text: $code).textInputAutocapitalization(.never).autocorrectionDisabled().focused($focus, equals: 3).submitLabel(.go).onSubmit(signIn).field().accessibilityIdentifier("code")
+                    }
                     Text(error).font(.system(size: 13)).foregroundStyle(Color.alarm).frame(minHeight: 20)
-                    Button(action: signIn) { if busy { ProgressView().tint(Color.paper) } else { Text("登录") } }.buttonStyle(SolidButton()).disabled(username.isEmpty || password.isEmpty || busy).accessibilityIdentifier("signin")
+                    Button(action: signIn) { if busy { ProgressView().tint(Color.paper) } else { Text(joining ? "注册" : "登录") } }.buttonStyle(SolidButton()).disabled(!ready || busy).accessibilityIdentifier("signin")
+                    Button(joining ? "已有账号？去登录" : "没有账号？用邀请码注册") { withAnimation(.snappy(duration: 0.3)) { joining.toggle(); error = "" } }
+                        .font(.system(size: 15)).foregroundStyle(Color.soft).frame(minHeight: 44).accessibilityIdentifier("turn")
                 }
                 .modifier(Shake(turns: CGFloat(shake)))
                 .offset(y: shown ? 0 : 18).opacity(shown ? 1 : 0)
-                Text("用手迹的账号登录").font(.system(size: 12)).foregroundStyle(Color.soft).padding(.top, 34)
+                Text("手迹、Gist、词典是同一个账号").font(.system(size: 12)).foregroundStyle(Color.soft).padding(.top, 14)
             }
             .foregroundStyle(Color.ink).frame(maxWidth: 360).padding(.horizontal, 28).padding(.top, 96).frame(maxWidth: .infinity)
         }
         .scrollDismissesKeyboard(.interactively).page()
         .onAppear { withAnimation(.spring(duration: 0.9, bounce: 0.22)) { shown = true } }
     }
+    private var ready: Bool { !username.isEmpty && !password.isEmpty && (!joining || !again.isEmpty && !code.isEmpty) }
     private func signIn() {
-        guard !username.isEmpty, !password.isEmpty, !busy else { return }
+        guard ready, !busy else { return }
+        if joining, password.count < 8 { error = "密码至少 8 位"; return }
+        if joining, password != again { error = "两次密码不一样"; return }
         busy = true; error = ""; focus = nil
         Task {
-            do { try await store.signIn(username.trimmingCharacters(in: .whitespaces).lowercased(), password); Haptic.done() }
+            do { try await store.signIn(username.trimmingCharacters(in: .whitespaces).lowercased(), password, code: joining ? code : nil); Haptic.done() }
             catch { self.error = error.localizedDescription; withAnimation(.linear(duration: 0.4)) { shake += 1 }; UINotificationFeedbackGenerator().notificationOccurred(.error) }
             busy = false
         }

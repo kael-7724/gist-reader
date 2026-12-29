@@ -89,6 +89,12 @@ final class API: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
         catch let error as APIError where error.status == 401 { try await login(["username": username, "key": key, "password": password, "act": "old"]) }
     }
 
+    /// The invite code is all it takes. The new account works on 手迹 as well.
+    func register(username: String, password: String, code: String) async throws {
+        let key = await Task.detached { Self.derive(username, password) }.value
+        try await login(["act": "join", "username": username, "key": key, "code": code])
+    }
+
     private func login(_ fields: [String: String]) async throws {
         var request = URLRequest(url: base.appending(path: "login"))
         request.httpMethod = "POST"
@@ -99,7 +105,7 @@ final class API: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
         let (data, status) = try await send(request)
         switch status {
         case 303 where hasCookie: return
-        case 401: throw APIError(message: "用户名或密码不正确", status: 401)
+        case 401: throw APIError(message: "账号或密码不对", status: 401)
         default:
             struct Failure: Decodable { var error: String? }
             throw APIError(message: (try? JSONDecoder().decode(Failure.self, from: data))?.error ?? (status == 429 ? "登录失败次数太多，请 15 分钟后再试" : "登录没有成功，稍后再试"), status: status)

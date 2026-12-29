@@ -62,12 +62,12 @@ class JourneyTest {
     private fun at(start: String, x: Int, y: Int) = paragraph(start).let { Point(it.left + (x * density).toInt(), it.top + (y * density).toInt()) }
     private fun look() = device.findObject(By.res("lookup"))
     private fun lookSays(text: String) = until(6000) { device.hasObject(By.res("lookup").hasDescendant(By.textContains(text))) }
-    private fun signIn(password: String) { type("用户名", "kael"); type("密码", password); shell("input keyevent 66"); pause(900) }
+    private fun signIn(password: String) { type("账号", "kael"); type("密码", password); shell("input keyevent 66"); pause(900) }
 
     @Test fun a_everything() {
         device.executeShellCommand("pm clear $APP"); pause(800); if (tablet) device.setOrientationLandscape(); launch()
-        find(By.desc("用户名"), "登录页", 40_000); pause(1200); shot("01-login")
-        signIn("wrong-one"); find(By.text("用户名或密码不正确"), "密码错误提示"); shot("01-wrong"); signIn("localtest1")
+        find(By.desc("账号"), "登录页", 40_000); pause(1200); shot("01-login")
+        signIn("wrong-one"); find(By.text("账号或密码不对"), "密码错误提示"); shot("01-wrong"); signIn("localtest1")
         paragraph("When you pause"); pause(1500); shot("02-reader")
 
         // Tap a word, then file it.

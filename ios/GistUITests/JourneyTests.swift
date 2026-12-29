@@ -27,7 +27,7 @@ final class JourneyTests: XCTestCase {
         wait(app.textFields["username"], "登录页", 25); pause(1.2); shot("01-login")
         app.textFields["username"].tap(); app.textFields["username"].typeText("kael")
         app.secureTextFields["password"].tap(); app.secureTextFields["password"].typeText("wrong-one"); app.buttons["signin"].tap()
-        wait(app.staticTexts["用户名或密码不正确"], "密码错误提示"); 
+        wait(app.staticTexts["账号或密码不对"], "密码错误提示"); 
         app.terminate(); app.launch(); signIn(); pause(1.5); shot("02-reader")
 
         // Tap a word, then save it.

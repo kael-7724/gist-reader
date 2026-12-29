@@ -392,23 +392,32 @@ private fun Toasts(store: Store) {
 @Composable
 private fun Login(store: Store) {
     var name by remember { mutableStateOf("") }; var password by remember { mutableStateOf("") }; var error by remember { mutableStateOf("") }; var busy by remember { mutableStateOf(false) }
+    var joining by remember { mutableStateOf(false) }; var again by remember { mutableStateOf("") }; var code by remember { mutableStateOf("") }
+    val ready = name.isNotBlank() && password.isNotEmpty() && (!joining || again.isNotEmpty() && code.isNotBlank())
     val scope = rememberCoroutineScope(); val shake = remember { Animatable(0f) }; val shown = remember { Animatable(0f) }; val keyboard = LocalSoftwareKeyboardController.current
     LaunchedEffect(Unit) { shown.animateTo(1f, spring(0.75f, 90f)) }
     val go = {
-        if (name.isNotBlank() && password.isNotEmpty() && !busy) { busy = true; error = ""; keyboard?.hide()
-            scope.launch { try { store.signIn(name.trim().lowercase(), password); Haptic.done() } catch (e: ApiError) { error = e.message; Haptic.no(); launch { shake.snapTo(0f); shake.animateTo(1f, tween(400, easing = LinearEasing)) } }; busy = false } }
+        if (joining && ready && password.length < 8) error = "密码至少 8 位"
+        else if (joining && ready && password != again) error = "两次密码不一样"
+        else if (ready && !busy) { busy = true; error = ""; keyboard?.hide()
+            scope.launch { try { store.signIn(name.trim().lowercase(), password, if (joining) code.trim() else null); Haptic.done() } catch (e: ApiError) { error = e.message; Haptic.no(); launch { shake.snapTo(0f); shake.animateTo(1f, tween(400, easing = LinearEasing)) } }; busy = false } }
     }
     Box(Modifier.fillMaxSize().background(Ink.paper).keyboard().verticalScroll(rememberScrollState()), Alignment.TopCenter) {
         BoxWithConstraints { Column(Modifier.widthIn(max = 372.dp).padding(horizontal = 28.dp).padding(top = LocalRoom.current.top + if (LocalRoom.current.wide) 120.dp else 88.dp, bottom = 40.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Glyph(Icons.mark, 76.dp, modifier = Modifier.graphicsLayer { val s = 1.5f - 0.5f * shown.value; scaleX = s; scaleY = s; alpha = shown.value.coerceIn(0f, 1f) })
             Serif("Gist", 34f, 500, Modifier.padding(top = 14.dp, bottom = 40.dp))
             Column(Modifier.graphicsLayer { translationX = 9.dp.toPx() * sin(shake.value * Math.PI.toFloat() * 6); translationY = 18.dp.toPx() * (1 - shown.value); alpha = shown.value.coerceIn(0f, 1f) }, Arrangement.spacedBy(12.dp)) {
-                Field(name, { name = it }, "用户名", Modifier.fillMaxWidth().semantics { contentType = ContentType.Username }, KeyboardOptions(KeyboardCapitalization.None, false, KeyboardType.Ascii, ImeAction.Next))
-                Field(password, { password = it }, "密码", Modifier.fillMaxWidth().semantics { contentType = ContentType.Password }, KeyboardOptions(KeyboardCapitalization.None, false, KeyboardType.Password, ImeAction.Go), KeyboardActions(onGo = { go() }), PasswordVisualTransformation())
+                Field(name, { name = it }, if (joining) "给自己起个账号名" else "账号", Modifier.fillMaxWidth().semantics { contentType = ContentType.Username }, KeyboardOptions(KeyboardCapitalization.None, false, KeyboardType.Text, ImeAction.Next))
+                Field(password, { password = it }, if (joining) "密码，至少 8 位" else "密码", Modifier.fillMaxWidth().semantics { contentType = ContentType.Password }, KeyboardOptions(KeyboardCapitalization.None, false, KeyboardType.Password, if (joining) ImeAction.Next else ImeAction.Go), KeyboardActions(onGo = { go() }), PasswordVisualTransformation())
+                if (joining) {
+                    Field(again, { again = it }, "再输一遍密码", Modifier.fillMaxWidth(), KeyboardOptions(KeyboardCapitalization.None, false, KeyboardType.Password, ImeAction.Next), KeyboardActions.Default, PasswordVisualTransformation())
+                    Field(code, { code = it }, "邀请码", Modifier.fillMaxWidth(), KeyboardOptions(KeyboardCapitalization.None, false, KeyboardType.Text, ImeAction.Go), KeyboardActions(onGo = { go() }))
+                }
                 Box(Modifier.fillMaxWidth().heightIn(min = 20.dp), Alignment.Center) { Txt(error, size = 13f, color = Ink.alarm) }
-                SolidButton("登录", Modifier.fillMaxWidth(), name.isNotBlank() && password.isNotEmpty(), busy) { go() }
+                SolidButton(if (joining) "注册" else "登录", Modifier.fillMaxWidth(), ready, busy) { go() }
             }
-            Txt("用手迹的账号登录", Modifier.padding(top = 32.dp), 12f, Ink.soft)
+            Txt(if (joining) "已有账号？去登录" else "没有账号？用邀请码注册", Modifier.padding(top = 10.dp).press { joining = !joining; error = "" }.padding(12.dp), 15f, Ink.soft)
+            Txt("手迹、Gist、词典是同一个账号", Modifier.padding(top = 10.dp), 12f, Ink.soft)
         } }
     }
 }

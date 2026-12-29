@@ -8,93 +8,73 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <style>
-  :root { --bg:#121212; --fg:#e8e6e1; --muted:#8f8d88; --line:#2e2e2c; --line-strong:#57564f; --error:#ff8a7a; }
-  :root[data-theme="light"] { --bg:#f8f6f1; --fg:#1f1f1d; --muted:#6a6761; --line:#dedad1; --line-strong:#a9a59b; --error:#c4262e; }
-  * { box-sizing: border-box; }
-  html, body { height: 100%; }
-  body {
-    margin: 0; background: var(--bg); color: var(--fg);
-    font: 15px/1.6 system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
-    display: grid; place-items: center; padding: 32px 16px;
-    -webkit-font-smoothing: antialiased;
-  }
-  main { width: 100%; max-width: 360px; }
-  .brand { display: flex; flex-direction: column; align-items: center; text-align: center; margin-bottom: 40px; }
-  .mark { display: block; width: 72px; height: 72px; border-radius: 16px; }
-  :root[data-theme="light"] .mark { filter: invert(1); }
-  form { display: grid; gap: 14px; }
-  label { display: grid; gap: 7px; font-size: 12px; font-weight: 600; letter-spacing: .08em; color: var(--muted); }
-  input {
-    width: 100%; height: 48px; padding: 0 14px; border-radius: 12px;
-    border: 1px solid var(--line); background: transparent; color: var(--fg);
-    font: 16px/1 system-ui, -apple-system, sans-serif; letter-spacing: .01em;
-    transition: border-color .15s;
-  }
-  input:hover { border-color: var(--line-strong); }
-  input:focus { outline: none; border-color: var(--fg); }
-  input:-webkit-autofill { -webkit-text-fill-color: var(--fg); -webkit-box-shadow: 0 0 0 40px var(--bg) inset; caret-color: var(--fg); }
-  button {
-    margin-top: 10px; height: 48px; border: 1px solid var(--fg); border-radius: 12px;
-    background: var(--fg); color: var(--bg); font: 600 15px/1 system-ui, -apple-system, "PingFang SC", sans-serif;
-    letter-spacing: .2em; cursor: pointer; transition: background .15s, color .15s;
-  }
-  button:hover { background: transparent; color: var(--fg); }
-  button:focus-visible { outline: 2px solid var(--fg); outline-offset: 3px; }
-  form + form, [hidden] { display: none !important; }
-  form.on { display: grid !important; } form.off { display: none !important; }
-  .say { margin: 0 0 6px; color: var(--muted); font-size: 14px; line-height: 1.7; text-align: center; }
-  .say b { color: var(--fg); font-weight: 600; }
-  button.plain { margin: 0; background: transparent; border-color: var(--line); color: var(--fg); letter-spacing: 0; font-weight: 500; }
-  button.plain:hover { border-color: var(--fg); }
+  /* The same sign-in page as 手迹: one account, one look. */
+  :root { color-scheme: dark; --ground: light-dark(#eee,#000); --ink: light-dark(#0b0b0c,#fafafa); --rev: light-dark(#fff,#0b0b0c); --quiet: light-dark(#6f6f74,#98989d); --field: light-dark(#fff,#171717); --hair: light-dark(#00000014,#ffffff24); }
+  :root[data-theme="light"] { color-scheme: light; }
+  * { box-sizing: border-box; scrollbar-width: none; } *::-webkit-scrollbar { display: none; }
+  [hidden] { display: none !important; }
+  body { margin: 0; min-height: 100dvh; display: grid; place-items: center; background: var(--ground); color: var(--ink); font: 17px/1.5 -apple-system, "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+  main { width: min(340px, calc(100vw - 48px)); padding: 24px 0 8vh; }
+  .mark { display: block; width: 96px; height: 96px; margin: 0 auto 46px; border-radius: 22px; }
+  :root[data-theme="light"] .mark { filter: invert(1); mix-blend-mode: multiply; }
+  form { display: grid; gap: 12px; }
+  input, button { font: inherit; color: inherit; height: 56px; border: 0; border-radius: 28px; padding: 0 24px; width: 100%; }
+  input { background: var(--field); box-shadow: inset 0 0 0 1px var(--hair); }
+  input:focus { outline: 2px solid var(--ink); outline-offset: -1px; }
+  ::placeholder { color: var(--quiet); opacity: 1; }
+  button { background: var(--ink); color: var(--rev); font-weight: 600; cursor: pointer; margin-top: 6px; box-shadow: inset 0 1px 1px -.3px #ffffff59, 0 10px 26px -10px #0006; transition: transform .35s cubic-bezier(.22,1.2,.36,1); }
+  button:active { transform: scale(.97); }
+  button:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
   button:disabled { opacity: .5; cursor: default; }
-  a { color: var(--fg); text-underline-offset: 3px; }
-  .error { min-height: 22px; margin: 2px 0 0; color: var(--error); font-size: 13px; text-align: center; }
-  .error:empty { visibility: hidden; }
-  footer { margin-top: 36px; text-align: center; color: var(--muted); font-size: 12px; }
-  *{scrollbar-width:none} *::-webkit-scrollbar{display:none}
+  button.plain { background: none; color: var(--quiet); box-shadow: none; font-weight: 400; font-size: 15px; height: 44px; margin: 0; }
+  p { margin: 0; text-align: center; font-size: 15px; color: var(--quiet); }
+  .say { margin-bottom: 10px; line-height: 1.7; } .say b { color: var(--ink); font-weight: 600; }
+  .error { min-height: 26px; }
+  #foot { font-size: 13px; margin-top: 22px; }
 </style>
 </head>
 <body>
 <main>
-  <div class="brand">
-    <img class="mark" src="/login-mark.png" alt="Gist" width="72" height="72">
-  </div>
+  <img class="mark" src="/login-mark.png" alt="Gist" width="96" height="96">
   <form method="post" action="/login" id="sign" data-shared="{{SHARED}}" data-first="{{FIRST}}">
     <input type="hidden" name="next" value="{{NEXT}}">
-    <label>用户名<input name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required value="{{USERNAME}}" {{USER_FOCUS}}></label>
-    <label>密码<input name="password" type="password" autocomplete="current-password" required {{PASS_FOCUS}}></label>
-    <button type="submit">登 录</button>
+    <input name="username" autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="账号" aria-label="账号" required value="{{USERNAME}}" {{USER_FOCUS}}>
+    <input name="password" type="password" autocomplete="current-password" placeholder="密码" aria-label="密码" required {{PASS_FOCUS}}>
+    <input name="again" type="password" autocomplete="new-password" placeholder="再输一遍密码" aria-label="再输一遍密码" hidden disabled>
+    <input name="code" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="邀请码" aria-label="邀请码" hidden disabled>
+    <button type="submit" id="go">登录</button>
     <p class="error" role="alert">{{ERROR}}</p>
+    <button type="button" class="plain" id="turn" hidden>没有账号？用邀请码注册</button>
   </form>
-  <form id="renew">
+  <form id="renew" hidden>
     <p class="say">Gist 和手迹现在用同一个账号。<br>原来的密码太简单，换一个，之后两边都用它。</p>
     <input type="hidden" autocomplete="username" name="username">
-    <label>新密码<input name="a" type="password" autocomplete="new-password" placeholder="至少 8 位" required minlength="8"></label>
-    <label>再输一遍<input name="b" type="password" autocomplete="new-password" required></label>
-    <button type="submit">保 存</button>
+    <input name="a" type="password" autocomplete="new-password" placeholder="新密码，至少 8 位" aria-label="新密码，至少 8 位" required>
+    <input name="b" type="password" autocomplete="new-password" placeholder="再输一遍密码" aria-label="再输一遍密码" required>
+    <button type="submit">保存</button>
     <p class="error" role="alert"></p>
   </form>
-  <form id="first">
+  <form id="first" hidden>
     <p class="say"><b id="who"></b>，第一次用这个账号来 Gist。</p>
     <button type="button" id="start">直接开始</button>
     <button type="button" class="plain" id="have">我以前有 Gist 账号</button>
     <p class="error" role="alert"></p>
   </form>
-  <form id="link">
-    <p class="say">填原来的 Gist 用户名和密码，<br>文章和单词会接到现在这个账号上。</p>
-    <label>原来的用户名<input name="username" autocomplete="off" autocapitalize="none" spellcheck="false" required></label>
-    <label>原来的密码<input name="password" type="password" autocomplete="off" required></label>
-    <button type="submit">接 上</button>
+  <form id="link" hidden>
+    <p class="say">填原来的 Gist 账号和密码，<br>文章和单词会接到现在这个账号上。</p>
+    <input name="username" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="原来的账号" aria-label="原来的账号" required>
+    <input name="password" type="password" autocomplete="off" placeholder="原来的密码" aria-label="原来的密码" required>
+    <button type="submit">接上</button>
     <button type="button" class="plain" id="back">返回</button>
     <p class="error" role="alert"></p>
   </form>
-  <footer id="foot">没有账号？请向网站管理员索取</footer>
+  <p id="foot">没有账号？请联系管理员</p>
 </main>
 <script nonce="{{NONCE}}">
 (() => {
   const $ = (id) => document.getElementById(id), sign = $("sign");
   if (!sign.dataset.shared || !crypto.subtle) return;
-  $("foot").innerHTML = '用手迹的账号就能登录。没有的话，<a href="https://shouji.kkpcenluv.fun/login?reg&to=gist">用邀请码注册</a>';
+  $("foot").textContent = "手迹、Gist、词典是同一个账号";
   const norm = (s) => s.normalize("NFKC").trim().toLowerCase();
   // The same stretching 手迹 uses: the server sees the result, not the password.
   const keyOf = async (name, pass) => {
@@ -108,7 +88,7 @@
     if (!res.ok) throw Object.assign(new Error(data.error || "没有成功，再试一次"), { status: res.status });
     return data;
   };
-  const show = (id) => { for (const f of document.forms) { f.classList.toggle("on", f.id === id); f.classList.toggle("off", f.id !== id); } $("foot").hidden = id !== "sign"; $(id).querySelector("input:not([type=hidden])")?.focus(); };
+  const show = (id) => { for (const f of document.forms) f.hidden = f.id !== id; $("foot").hidden = id !== "sign"; $(id).querySelector("input:not([type=hidden])")?.focus(); };
   const home = () => location.replace(sign.elements.next.value || "/");
   const run = (form, job) => async (event) => {
     event?.preventDefault(); const say = form.querySelector(".error"), all = [...form.querySelectorAll("button")];
@@ -120,8 +100,22 @@
     if (data.step === "renew") { $("renew").elements.username.value = sign.elements.username.value; return show("renew"); }
     home();
   };
+  const f = sign.elements; let joining = false;
+  const turn = (on) => {
+    joining = on; for (const x of [f.again, f.code]) { x.hidden = x.disabled = !on; x.required = on; }
+    f.password.autocomplete = on ? "new-password" : "current-password"; f.password.placeholder = on ? "密码，至少 8 位" : "密码"; f.username.placeholder = on ? "给自己起个账号名" : "账号";
+    $("go").textContent = on ? "注册" : "登录"; $("turn").textContent = on ? "已有账号？去登录" : "没有账号？用邀请码注册"; sign.querySelector(".error").textContent = ""; document.title = (on ? "注册" : "登录") + " · Gist";
+  };
+  $("turn").hidden = false; $("turn").onclick = () => { turn(!joining); f.username.focus(); };
+  if (new URLSearchParams(location.search).has("reg")) turn(true);
   sign.onsubmit = run(sign, async () => {
-    const name = sign.elements.username.value, pass = sign.elements.password.value, key = await keyOf(name, pass);
+    const name = f.username.value, pass = f.password.value;
+    if (joining) {
+      if (pass.length < 8) throw new Error("密码至少 8 位");
+      if (pass !== f.again.value) throw new Error("两次密码不一样");
+      return next(await call({ act: "join", name, code: f.code.value, key: await keyOf(name, pass) }));
+    }
+    const key = await keyOf(name, pass);
     try { return next(await call({ act: "in", name, key, ...(norm(name) === "admin" ? { pass } : {}) })); }
     catch (e) { if (e.status !== 401) throw e; }
     next(await call({ act: "old", name, key, pass }));

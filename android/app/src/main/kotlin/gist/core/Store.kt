@@ -118,8 +118,9 @@ class Store(private val context: Context, val scope: CoroutineScope, private val
         refresh()
         if (phase == Phase.starting) phase = if (account == null) Phase.signedOut else Phase.ready
     }
-    suspend fun signIn(username: String, password: String) {
-        api.login(username, password)
+    /** With an invite code this makes the account first. */
+    suspend fun signIn(username: String, password: String, code: String? = null) {
+        if (code != null) api.register(username, password, code) else api.login(username, password)
         account = api.get("/account"); phase = Phase.ready
         refresh()
     }

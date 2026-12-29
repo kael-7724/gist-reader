@@ -82,12 +82,17 @@ class Api(private val prefs: SharedPreferences, var base: String) {
         try { login(mapOf("username" to username, "key" to key) + if (username == "admin") mapOf("password" to password) else emptyMap()) }
         catch (e: ApiError) { if (e.status != 401) throw e; login(mapOf("username" to username, "key" to key, "password" to password, "act" to "old")) }
     }
+    /** The invite code is all it takes. The new account works on 手迹 as well. */
+    suspend fun register(username: String, password: String, code: String) {
+        val key = withContext(Dispatchers.Default) { derive(username, password) }
+        login(mapOf("act" to "join", "username" to username, "key" to key, "code" to code))
+    }
     private suspend fun login(fields: Map<String, String>) {
         val form = FormBody.Builder().apply { fields.forEach { (name, value) -> add(name, value) }; add("next", "/") }.build()
         val (text, status) = send(Request.Builder().url("$base/login").post(form).build())
         when {
             status == 303 && hasSession -> return
-            status == 401 -> throw ApiError("用户名或密码不正确", 401)
+            status == 401 -> throw ApiError("账号或密码不对", 401)
             else -> throw ApiError(runCatching { json.decodeFromString<Failure>(text).error }.getOrNull() ?: if (status == 429) "登录失败次数太多，请 15 分钟后再试" else "登录没有成功，稍后再试", status.coerceAtLeast(1))
         }
     }
